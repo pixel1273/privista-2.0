@@ -8,8 +8,8 @@ import {
 } from 'lucide-react';
 import { api, mockReports } from '../services/api';
 
-function downloadReportJson(rep) {
-  const reportData = {
+function buildReportPayload(rep) {
+  return {
     title: rep.title,
     framework: rep.framework,
     score: rep.score,
@@ -25,17 +25,6 @@ function downloadReportJson(rep) {
       unresolvedGaps: 28
     }
   };
-
-  const dateStr = new Date().toISOString().slice(0, 10);
-  const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${rep.id}_compliance_audit_${dateStr}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 export default function Reports() {
@@ -53,7 +42,22 @@ export default function Reports() {
     }
     load();
   }, []);
-
+   
+    const handleCertificateDownload = async () => {
+    try {
+      await api.downloadReport('certificate', 'json', {
+        title: 'Data Fiduciary Compliance Certificate (2026 Edition)',
+        organization: 'Acme Global Data Fiduciary',
+        framework: 'DPDP Act 2023 / GDPR Art. 30',
+        status: 'Verified',
+        issuedDate: new Date().toISOString().slice(0, 10),
+      });
+      setCertDownloaded(true);
+      setTimeout(() => setCertDownloaded(false), 3000);
+    } catch (err) {
+      alert('Certificate download failed: ' + (err.response?.data?.detail ?? err.message));
+    }
+  };
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
       {/* Header */}
@@ -94,10 +98,9 @@ export default function Reports() {
         </div>
 
         <button
-          onClick={() => {
-            setCertDownloaded(true);
-            setTimeout(() => setCertDownloaded(false), 3000);
-          }}
+          onClick= {
+           handleCertificateDownload
+          }
           className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all flex items-center gap-2 shrink-0 cursor-pointer"
         >
           {certDownloaded ? (
@@ -145,8 +148,11 @@ export default function Reports() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => downloadReportJson(rep)}
+                            <button
+                onClick={() =>
+                  api.downloadReport(rep.id, 'json', buildReportPayload(rep))
+                    .catch(err => alert('Export failed: ' + err.message))
+                }
                 className="px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Download size={14} />

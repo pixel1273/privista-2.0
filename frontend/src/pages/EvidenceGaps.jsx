@@ -28,6 +28,7 @@ export default function EvidenceGaps() {
 
   const handleResolve = (gap) => {
     setSelectedGap({
+      id: gap.id,
       field: gap.field,
       source: gap.source,
       class: gap.class,
@@ -38,8 +39,26 @@ export default function EvidenceGaps() {
     setIsModalOpen(true);
   };
 
-  const handleSaveRemediation = (item) => {
-    setGaps(prev => prev.filter(g => g.field !== item.field));
+    const handleSaveRemediation = async (item) => {
+    const gapId = selectedGap?.id;
+    if (!gapId) return;
+
+    try {
+      await api.resolveGap(gapId, {
+        field:       item.field,
+        source:      item.source,
+        purpose:     item.purpose,
+        retention:   item.retention,
+        sensitivity: item.sensitivity,
+        encryption:  item.encryption,
+        department:  item.department,
+      });
+
+      setGaps(prev => prev.filter(g => g.id !== gapId));
+    } catch (err) {
+      alert('Failed to resolve gap: ' + (err.response?.data?.detail ?? err.message));
+      throw err;
+    }
   };
 
   return (
@@ -54,7 +73,7 @@ export default function EvidenceGaps() {
             </span>
           </div>
           <p className="text-slate-500 text-sm mt-0.5">
-            Discovered personal data items that lack mandatory statutory evidence under DPDP Act 2023 and GDPR.
+            Discovered personal data items that lack documented purpose, retention, or owner metadata.
           </p>
         </div>
       </div>
@@ -149,7 +168,7 @@ export default function EvidenceGaps() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-xs border-t border-slate-100">
                 <div className="bg-slate-50 rounded-lg p-3 border border-slate-200/80">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                    Regulatory Infraction
+                    Missing Evidence
                   </span>
                   <p className="font-semibold text-slate-800">{gap.lawViolation}</p>
                   <p className="text-slate-500 text-[11px] mt-0.5">{gap.recommendation}</p>

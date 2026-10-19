@@ -1,0 +1,4 @@
+required_attributes:
+  - purpose
+  - retention
+  - department

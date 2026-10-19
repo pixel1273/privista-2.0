@@ -18,7 +18,7 @@ export default function DetectionRules() {
   const [newRule, setNewRule] = useState({
     name: '',
     identifier: '',
-    category: 'Identity & Gov IDs',
+    category: 'Government ID',
     pattern: '',
     confidenceThreshold: 90,
     complianceRef: 'DPDP Act 2023'
@@ -37,60 +37,78 @@ export default function DetectionRules() {
   }, []);
 
   // Run live rule test
-  const runLiveTest = () => {
-    const results = [];
-    rules.filter(r => r.enabled).forEach(rule => {
-      try {
-        const regex = new RegExp(rule.pattern, 'g');
-        const matches = testText.match(regex);
-        if (matches && matches.length > 0) {
-          results.push({
-            ruleName: rule.name,
-            identifier: rule.identifier,
-            matches: matches,
-            confidence: rule.confidenceThreshold,
-            category: rule.category
-          });
-        }
-      } catch {
-        // Fallback simulated matcher for sample text
-        if (rule.identifier === 'PII_IN_AADHAAR' && testText.includes('3412 8921 5432')) {
-          results.push({ ruleName: rule.name, identifier: rule.identifier, matches: ['3412 8921 5432'], confidence: 98, category: rule.category });
-        } else if (rule.identifier === 'PII_IN_PAN' && testText.includes('ABCDE1234F')) {
-          results.push({ ruleName: rule.name, identifier: rule.identifier, matches: ['ABCDE1234F'], confidence: 99, category: rule.category });
-        } else if (rule.identifier === 'PII_PHONE_E164' && testText.includes('+919876543210')) {
-          results.push({ ruleName: rule.name, identifier: rule.identifier, matches: ['+919876543210'], confidence: 95, category: rule.category });
-        }
+    const runLiveTest = async () => {
+    try {
+      // In mock mode: run regex locally against the current rules
+      if (import.meta.env.VITE_USE_MOCK === 'true') {
+        const results = [];
+        rules.filter(r => r.enabled).forEach(rule => {
+          try {
+            // strip ^ and $ so patterns match inside a larger string
+            const pattern = rule.pattern.replace(/^\^/, '').replace(/\$$/, '');
+            const rx = new RegExp(pattern, 'g');
+            const matches = testText.match(rx);
+            if (matches?.length) {
+              results.push({
+                ruleName:   rule.name,
+                identifier: rule.identifier,
+                matches,
+                confidence: rule.confidenceThreshold,
+                category:   rule.category,
+              });
+            }
+          } catch {
+            // invalid regex — skip this rule
+          }
+        });
+        setTestResults(results);
+        return;
       }
-    });
-    setTestResults(results);
+
+      // Real backend
+      const results = await api.testRules(testText);
+      setTestResults(results);
+    } catch (err) {
+      alert('Test failed: ' + (err.response?.data?.detail ?? err.message));
+    }
   };
 
-  const toggleRule = (id) => {
+      const toggleRule = async (id) => {
+    // optimistic update — flip immediately
     setRules(prev => prev.map(r => r.id === id ? { ...r, enabled: !r.enabled } : r));
+
+    try {
+      const updated = await api.toggleRule(id);
+      // real backend returns full rule — merge it in
+      setRules(prev => prev.map(r => r.id === id ? { ...r, ...updated } : r));
+    } catch (err) {
+      // rollback on failure
+      setRules(prev => prev.map(r => r.id === id ? { ...r, enabled: !r.enabled } : r));
+      alert('Failed to toggle rule: ' + (err.response?.data?.detail ?? err.message));
+    }
   };
 
-  const handleCreateRule = (e) => {
+          const handleCreateRule = async (e) => {
     e.preventDefault();
-    const created = {
-      ...newRule,
-      id: `rule-${Date.now()}`,
-      enabled: true,
-      matchedCount: 0,
-      algorithm: 'Custom Regex Pattern'
-    };
-    setRules(prev => [created, ...prev]);
-    setShowAddModal(false);
-    setNewRule({
-      name: '',
-      identifier: '',
-      category: 'Identity & Gov IDs',
-      pattern: '',
-      confidenceThreshold: 90,
-      complianceRef: 'DPDP Act 2023'
-    });
+    try {
+      const created = await api.createRule({
+        ...newRule,
+        algorithm: 'Custom Regex Pattern',
+      });
+      setRules(prev => [created, ...prev]);
+      setShowAddModal(false);
+      setNewRule({
+        name: '',
+        identifier: '',
+        category: 'Government ID',
+        pattern: '',
+        confidenceThreshold: 90,
+        complianceRef: 'DPDP Act 2023'
+      });
+    } catch (err) {
+      alert('Failed to create rule: ' + (err.response?.data?.detail ?? err.message));
+    }
   };
-
   const filteredRules = rules.filter(r => 
     r.name.toLowerCase().includes(search.toLowerCase()) ||
     r.identifier.toLowerCase().includes(search.toLowerCase()) ||
@@ -305,11 +323,11 @@ export default function DetectionRules() {
                     onChange={(e) => setNewRule({ ...newRule, category: e.target.value })}
                     className="w-full text-sm bg-white border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   >
-                    <option value="Identity & Gov IDs">Identity & Gov IDs</option>
+                    <option value="Name">Name</option>
+                    <option value="Email ID">Email ID</option>
+                    <option value="Phone Number">Phone Number</option>
                     <option value="Financial Data">Financial Data</option>
-                    <option value="Contact Information">Contact Information</option>
-                    <option value="Health & Biometrics">Health & Biometrics</option>
-                    <option value="Online Identifiers">Online Identifiers</option>
+                    <option value="Government ID">Government ID</option>
                   </select>
                 </div>
               </div>

@@ -1,0 +1,22 @@
+custom_recognizers:
+  - name: "IN_PAN"
+    supported_entity: "IN_PAN"
+    regex: "[A-Z]{5}[0-9]{4}[A-Z]{1}"
+    context: ["pan", "tax", "income", "govt"]
+
+  - name: "IN_AADHAAR"
+    supported_entity: "IN_AADHAAR"
+    regex: "[2-9]{1}[0-9]{3}\\s[0-9]{4}\\s[0-9]{4}"
+    context: ["aadhaar", "aadhar", "uidai", "identity"]
+
+  - name: "IN_PHONE_NUMBER"
+    supported_entity: "IN_PHONE_NUMBER"
+    regex: "(\\+91[\\-\\s]?)?[0]?(91)?[789]\\d{9}"
+    context: ["phone", "mobile", "contact", "call"]
+
+  - name: "IN_BANK_ACCOUNT"
+    supported_entity: "IN_BANK_ACCOUNT"
+    regex: "\\b[0-9]{9,18}\\b"
+    context: [account, bank, savings, current, ifsc, neft, imps]
+
+    

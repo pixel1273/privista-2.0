@@ -63,14 +63,49 @@ export default function Dashboard() {
     setIsModalOpen(true);
   };
 
-  const handleSaveMetadata = (updatedItem) => {
-    setInventory(prev => prev.map(i => i.id === updatedItem.id ? updatedItem : i));
-    setEvidenceGaps(prev => prev.filter(g => g.field !== updatedItem.field));
-    setSummary(prev => ({
-      ...prev,
-      metadata_matched: prev.metadata_matched + 1,
-      evidence_gaps: Math.max(0, prev.evidence_gaps - 1)
-    }));
+    const handleSaveMetadata = async (updatedItem) => {
+    try {
+      const isGapResolution = Boolean(updatedItem.gapId);
+
+      if (isGapResolution) {
+        // came from a gap card → resolve the gap on the backend
+        await api.resolveGap(updatedItem.gapId, {
+          field:       updatedItem.field,
+          source:      updatedItem.source,
+          purpose:     updatedItem.purpose,
+          retention:   updatedItem.retention,
+          sensitivity: updatedItem.sensitivity,
+          encryption:  updatedItem.encryption,
+          department:  updatedItem.department,
+        });
+
+        // remove the gap by id (not by field — two gaps can share a field name)
+        setEvidenceGaps(prev => prev.filter(g => g.id !== updatedItem.gapId));
+
+        // bump KPIs by one
+        setSummary(prev => ({
+          ...prev,
+          metadata_matched: prev.metadata_matched + 1,
+          evidence_gaps: Math.max(0, prev.evidence_gaps - 1),
+        }));
+      } else {
+        // came from a table row → update inventory
+        const saved = await api.updateInventory(updatedItem.id, {
+          purpose:     updatedItem.purpose,
+          retention:   updatedItem.retention,
+          sensitivity: updatedItem.sensitivity,
+          encryption:  updatedItem.encryption,
+          department:  updatedItem.department,
+          status:      updatedItem.status,
+        });
+        setInventory(prev => prev.map(i =>
+          i.id === saved.id ? { ...i, ...saved } : i
+        ));
+      }
+    } catch (err) {
+      alert('Failed to save metadata: ' + (err.response?.data?.detail ?? err.message));
+      throw err; // keeps the modal open on error
+    }
   };
 
   const filteredInventory = inventory.filter(item => 
@@ -91,7 +126,7 @@ export default function Dashboard() {
             </span>
           </div>
           <p className="text-slate-500 text-sm mt-0.5">
-            Continuous PII discovery, evidence linkage, and DPDP / GDPR regulatory compliance status.
+            Continuous PII discovery, evidence linkage, and inventory documentation coverage.
           </p>
         </div>
 
@@ -177,10 +212,10 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* Compliance Health */}
+        {/* Evidence Coverage */}
         <div className="bg-white p-5 rounded-xl border border-slate-200 card-shadow card-hover">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Compliance Health</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Evidence Coverage</span>
             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
               <CheckCircle2 size={18} />
             </div>
@@ -434,7 +469,13 @@ export default function Dashboard() {
                 </div>
 
                 <button 
-                  onClick={() => handleOpenEdit({ field: gap.field, source: gap.source, purpose: 'Unspecified', retention: 'Undefined' })}
+                   onClick={() => handleOpenEdit({ 
+    gapId: gap.id, 
+    field: gap.field, 
+    source: gap.source, 
+    purpose: 'Unspecified', 
+    retention: 'Undefined' 
+  })}
                   className="shrink-0 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
                 >
                   + Add Metadata
@@ -487,11 +528,11 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart 
                 data={[
-                  { name: 'Gov IDs', precision: 96.5, recall: 94.2 },
-                  { name: 'Financial', precision: 95.8, recall: 92.0 },
-                  { name: 'Contact', precision: 94.1, recall: 91.8 },
-                  { name: 'Health', precision: 89.2, recall: 88.5 },
-                  { name: 'Telemetry', precision: 93.4, recall: 89.5 },
+                  { name: 'Name',           precision: 94.1, recall: 91.8 },
+                  { name: 'Email ID',       precision: 96.5, recall: 94.2 },
+                  { name: 'Phone Number',   precision: 95.8, recall: 92.0 },
+                  { name: 'Financial Data', precision: 93.4, recall: 89.5 },
+                  { name: 'Government ID',  precision: 89.2, recall: 88.5 },
                 ]}
                 margin={{ top: 0, right: 0, left: -25, bottom: 0 }}
               >

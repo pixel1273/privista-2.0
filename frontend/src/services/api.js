@@ -1,297 +1,90 @@
+// src/services/api.js
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api';
+const USE_MOCK     = import.meta.env.VITE_USE_MOCK === 'true';
 
-// Fallback & Realistic Initial Mock Data
+const client = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 15000,
+  headers: { 'Content-Type': 'application/json' }
+});
+
+// Helper: try network, fall back to mock ONLY in mock mode
+async function get(path, mockFallback) {
+  try {
+    const res = await client.get(path);
+    return res.data;
+  } catch (err) {
+    if (USE_MOCK) {
+      console.warn(`[mock] GET ${path} failed — using fallback`, err.message);
+      return mockFallback;
+    }
+    throw err;
+  }
+}
+const mockScans = new Map();
+
 export const mockSummary = {
-  total_sources: 14,
-  total_sources_sub: '9 PostgreSQL, 3 MySQL, 2 SQLite databases',
+  total_sources: 28,
+  total_sources_sub: '24 databases, 4 object stores',
   pii_fields: 342,
-  pii_change: '+18 in last 7 days',
+  pii_change: '+12 this week',
   metadata_matched: 314,
-  metadata_percentage: '91.8%',
+  metadata_percentage: '91%',
   evidence_gaps: 28,
-  gap_percentage: '8.2%',
-  compliance_status: '94.2% Compliant',
-  compliance_sub: 'DPDP 2023 & GDPR Ready',
-  last_scan_date: 'Oct 19, 2026 • 10:15 AM',
-  risk_score: 'Low (14/100)'
+  gap_percentage: '8%',
+  compliance_status: '91%',
+  compliance_sub: '314 of 342 fields documented',
+  last_scan_date: '2026-10-18 09:42 IST',
 };
 
 export const mockCharts = {
   pii_by_class: [
-    { name: 'Financial Data', value: 112, percentage: '32.7%', color: '#2563eb' },
-    { name: 'Identity & Gov IDs', value: 98, percentage: '28.6%', color: '#3b82f6' },
-    { name: 'Contact Information', value: 64, percentage: '18.7%', color: '#60a5fa' },
-    { name: 'Health & Biometrics', value: 42, percentage: '12.3%', color: '#93c5fd' },
-    { name: 'Online Identifiers', value: 26, percentage: '7.7%', color: '#cbd5e1' }
+    { name: 'Name',          value: 62, percentage: '18.1%', color: '#2563eb' },
+    { name: 'Email ID',      value: 78, percentage: '22.8%', color: '#0ea5e9' },
+    { name: 'Phone Number',  value: 54, percentage: '15.8%', color: '#10b981' },
+    { name: 'Financial Data',value: 71, percentage: '20.8%', color: '#f59e0b' },
+    { name: 'Government ID', value: 77, percentage: '22.5%', color: '#8b5cf6' },
   ],
   trend: [
-    { date: 'Oct 13', value: 280, gaps: 42, scanned: 22 },
-    { date: 'Oct 14', value: 295, gaps: 38, scanned: 24 },
-    { date: 'Oct 15', value: 310, gaps: 35, scanned: 25 },
-    { date: 'Oct 16', value: 318, gaps: 34, scanned: 26 },
-    { date: 'Oct 17', value: 330, gaps: 31, scanned: 27 },
-    { date: 'Oct 18', value: 336, gaps: 29, scanned: 28 },
-    { date: 'Oct 19', value: 342, gaps: 28, scanned: 28 }
+    { date: 'Oct 12', value: 298, gaps: 41 },
+    { date: 'Oct 13', value: 305, gaps: 39 },
+    { date: 'Oct 14', value: 312, gaps: 36 },
+    { date: 'Oct 15', value: 321, gaps: 34 },
+    { date: 'Oct 16', value: 328, gaps: 32 },
+    { date: 'Oct 17', value: 335, gaps: 30 },
+    { date: 'Oct 18', value: 342, gaps: 28 },
   ],
-  risk_breakdown: [
-    { category: 'Critical', count: 4, color: '#ef4444' },
-    { category: 'High', count: 18, color: '#f59e0b' },
-    { category: 'Medium', count: 86, color: '#3b82f6' },
-    { category: 'Low', count: 234, color: '#94a3b8' }
-  ]
 };
 
 export const mockInventory = [
-  {
-    id: 'inv-1',
-    field: 'aadhaar_number',
-    class: 'Identity & Gov IDs',
-    source: 'Postgres (users_db.kyc_records)',
-    purpose: 'Identity Verification (KYC)',
-    retention: '5 Years post-closure',
-    status: 'Matched',
-    sensitivity: 'Critical',
-    encryption: 'AES-256 GCM',
-    matchedDate: '2026-10-18',
-    department: 'Risk & Compliance'
-  },
-  {
-    id: 'inv-2',
-    field: 'pan_card_id',
-    class: 'Financial Data',
-    source: 'Postgres (users_db.tax_profiles)',
-    purpose: 'Tax & Income Assessment',
-    retention: '7 Years statutory',
-    status: 'Matched',
-    sensitivity: 'High',
-    encryption: 'AES-256 GCM',
-    matchedDate: '2026-10-18',
-    department: 'Finance'
-  },
-  {
-    id: 'inv-3',
-    field: 'customer_email',
-    class: 'Contact Information',
-    source: 'MySQL (auth_db.user_accounts)',
-    purpose: 'User Authentication & Notifications',
-    retention: 'Active Account + 90 days',
-    status: 'Matched',
-    sensitivity: 'Medium',
-    encryption: 'Hashed SHA-256',
-    matchedDate: '2026-10-19',
-    department: 'Engineering'
-  },
-  {
-    id: 'inv-4',
-    field: 'phone_number',
-    class: 'Contact Information',
-    source: 'Postgres (crm_db.leads)',
-    purpose: 'Two-Factor Authentication & SMS Alerts',
-    retention: '2 Years inactive',
-    status: 'Matched',
-    sensitivity: 'Medium',
-    encryption: 'Encrypted at rest',
-    matchedDate: '2026-10-17',
-    department: 'Security'
-  },
-  {
-    id: 'inv-5',
-    field: 'credit_card_hash',
-    class: 'Financial Data',
-    source: 'Postgres (payments_db.tokenized_cards)',
-    purpose: 'Recurring Subscription Billing',
-    retention: 'PCI-DSS Tokenized / 30 Days',
-    status: 'Matched',
-    sensitivity: 'Critical',
-    encryption: 'PCI Compliant Vault',
-    matchedDate: '2026-10-19',
-    department: 'Payments'
-  },
-  {
-    id: 'inv-6',
-    field: 'medical_history_notes',
-    class: 'Health & Biometrics',
-    source: 'MySQL (claims_db.underwriting_records)',
-    purpose: 'Unspecified',
-    retention: 'Undefined',
-    status: 'Evidence Gap',
-    sensitivity: 'Critical',
-    encryption: 'AES-256 at rest',
-    matchedDate: '2026-10-19',
-    department: 'Insurance Claims'
-  },
-  {
-    id: 'inv-7',
-    field: 'biometric_face_vector',
-    class: 'Health & Biometrics',
-    source: 'Postgres (ai_db.face_encodings)',
-    purpose: 'Fraud Prevention & Liveness Detection',
-    retention: 'Undefined',
-    status: 'Evidence Gap',
-    sensitivity: 'Critical',
-    encryption: 'Client-side Encrypted',
-    matchedDate: '2026-10-16',
-    department: 'AI Research'
-  },
-  {
-    id: 'inv-8',
-    field: 'ip_address_raw',
-    class: 'Online Identifiers',
-    source: 'SQLite (analytics_db.clickstream_log)',
-    purpose: 'Anomaly Detection & Geolocation',
-    retention: '30 Days Rolling',
-    status: 'Matched',
-    sensitivity: 'Low',
-    encryption: 'In-Transit TLS 1.3',
-    matchedDate: '2026-10-19',
-    department: 'DevOps'
-  },
-  {
-    id: 'inv-9',
-    field: 'bank_account_number',
-    class: 'Financial Data',
-    source: 'Postgres (payouts_db.beneficiaries)',
-    purpose: 'Vendor & Settlement Payouts',
-    retention: '8 Years financial audit',
-    status: 'Matched',
-    sensitivity: 'High',
-    encryption: 'AES-256 Vault',
-    matchedDate: '2026-10-18',
-    department: 'Treasury'
-  },
-  {
-    id: 'inv-10',
-    field: 'device_fingerprint_id',
-    class: 'Online Identifiers',
-    source: 'MySQL (security_db.session_tokens)',
-    purpose: 'Session hijacking protection',
-    retention: 'Undefined',
-    status: 'Evidence Gap',
-    sensitivity: 'Medium',
-    encryption: 'Plaintext',
-    matchedDate: '2026-10-19',
-    department: 'Security'
-  }
+  { id: 'inv-001', field: 'customer_name',       class: 'Name',          source: 'kyc_prod.customers.full_name',        purpose: 'Identity Verification (KYC)', retention: '7 Years statutory', sensitivity: 'High',     encryption: 'AES-256 GCM',           department: 'Compliance & Risk', status: 'Matched' },
+  { id: 'inv-002', field: 'email_address',       class: 'Email ID',      source: 'crm.contacts.email',                  purpose: 'Account Notifications',       retention: '2 Years',           sensitivity: 'Medium',   encryption: 'AES-256 GCM',           department: 'Marketing',         status: 'Matched' },
+  { id: 'inv-003', field: 'phone_number',        class: 'Phone Number',  source: 'crm.contacts.phone',                  purpose: 'Customer Support',            retention: '2 Years',           sensitivity: 'Medium',   encryption: 'AES-256 GCM',           department: 'Customer Success',  status: 'Matched' },
+  { id: 'inv-004', field: 'aadhaar_number',      class: 'Government ID', source: 'kyc_prod.identity.aadhaar',           purpose: 'Identity Verification (KYC)', retention: '7 Years statutory', sensitivity: 'Critical', encryption: 'Tokenized Vault',       department: 'Compliance & Risk', status: 'Matched' },
+  { id: 'inv-005', field: 'pan_number',          class: 'Government ID', source: 'kyc_prod.identity.pan',               purpose: 'Tax Reporting',               retention: '7 Years statutory', sensitivity: 'Critical', encryption: 'Tokenized Vault',       department: 'Finance',           status: 'Matched' },
+  { id: 'inv-006', field: 'credit_card_number',  class: 'Financial Data',source: 'payments.cards.card_number',          purpose: 'Billing Settlement',          retention: '3 Years',           sensitivity: 'Critical', encryption: 'Tokenized Vault',       department: 'Finance',           status: 'Matched' },
+  { id: 'inv-007', field: 'bank_account_number', class: 'Financial Data',source: 'payments.accounts.account_no',        purpose: 'Unspecified',                 retention: 'Undefined',         sensitivity: 'High',     encryption: 'AES-256 GCM',           department: 'Finance',           status: 'Evidence Gap' },
+  { id: 'inv-008', field: 'applicant_name',      class: 'Name',          source: 'underwriting.applications.applicant_name', purpose: 'Unspecified',            retention: 'Undefined',         sensitivity: 'High',     encryption: 'AES-256 GCM',           department: 'Underwriting',      status: 'Evidence Gap' },
+  { id: 'inv-009', field: 'contact_email',       class: 'Email ID',      source: 'support.tickets.contact_email',       purpose: 'Support Communication',       retention: '1 Year',            sensitivity: 'Medium',   encryption: 'AES-256 GCM',           department: 'Customer Success',  status: 'Matched' },
+  { id: 'inv-010', field: 'debit_card_number',   class: 'Financial Data',source: 'payments.debit_cards.card_number',    purpose: 'Unspecified',                 retention: 'Undefined',         sensitivity: 'Critical', encryption: 'Plaintext (Pending Fix)', department: 'Finance',         status: 'Evidence Gap' },
 ];
 
 export const mockEvidenceGaps = [
-  {
-    id: 'gap-1',
-    field: 'medical_history_notes',
-    source: 'MySQL (claims_db.underwriting_records)',
-    class: 'Health & Biometrics',
-    severity: 'High',
-    missingAttributes: ['Business Purpose', 'Retention Schedule', 'Data Protection Impact Assessment (DPIA)'],
-    lawViolation: 'DPDP Act Sec 6(1) & GDPR Art 9',
-    recommendation: 'Define lawful basis, assign 3-year statutory medical retention period, and classify as Special Category Data.'
-  },
-  {
-    id: 'gap-2',
-    field: 'biometric_face_vector',
-    source: 'Postgres (ai_db.face_encodings)',
-    class: 'Health & Biometrics',
-    severity: 'Critical',
-    missingAttributes: ['Retention Schedule', 'Explicit Consent Tracking Mechanism'],
-    lawViolation: 'DPDP Act Sec 4 & GDPR Art 9(2)(a)',
-    recommendation: 'Enforce 24-hour auto-purge post verification and attach user consent verification ledger.'
-  },
-  {
-    id: 'gap-3',
-    field: 'device_fingerprint_id',
-    source: 'MySQL (security_db.session_tokens)',
-    class: 'Online Identifiers',
-    severity: 'Medium',
-    missingAttributes: ['Retention Schedule', 'Encryption at Rest'],
-    lawViolation: 'ePrivacy Directive & DPDP Sec 8(5)',
-    recommendation: 'Implement 60-day auto-expiry TTL on session_tokens table rows and enable column-level AES-256 encryption.'
-  },
-  {
-    id: 'gap-4',
-    field: 'gps_live_coords',
-    source: 'Postgres (fleet_db.driver_locations)',
-    class: 'Location Data',
-    severity: 'High',
-    missingAttributes: ['Data Retention Policy', 'Purpose Specification'],
-    lawViolation: 'GDPR Art 5(1)(e)',
-    recommendation: 'Truncate coordinates to 2 decimal places after order completion and purge after 14 days.'
-  }
+  { id: 'gap-001', field: 'bank_account_number', source: 'payments.accounts.account_no',            class: 'Financial Data', severity: 'High',     recommendation: 'Assign processing purpose and retention for payout accounts.',      lawViolation: 'Missing purpose and retention',           missingAttributes: ['purpose', 'retention'] },
+  { id: 'gap-002', field: 'applicant_name',      source: 'underwriting.applications.applicant_name', class: 'Name',           severity: 'High',     recommendation: 'Assign processing purpose and retention for applicant names.',      lawViolation: 'Missing purpose and retention',           missingAttributes: ['purpose', 'retention'] },
+  { id: 'gap-003', field: 'debit_card_number',   source: 'payments.debit_cards.card_number',         class: 'Financial Data', severity: 'Critical', recommendation: 'Assign purpose, retention, and encryption for debit card numbers.', lawViolation: 'Missing purpose, retention, encryption', missingAttributes: ['purpose', 'retention', 'encryption'] },
+  { id: 'gap-004', field: 'aadhaar_number',      source: 'legacy.customer_dump.aadhaar',             class: 'Government ID',  severity: 'Critical', recommendation: 'Assign purpose, retention, and owner for legacy Aadhaar records.', lawViolation: 'Missing purpose, retention, owner',      missingAttributes: ['purpose', 'retention', 'department'] },
 ];
 
 export const mockRules = [
-  {
-    id: 'rule-1',
-    name: 'Indian Aadhaar Number',
-    identifier: 'PII_IN_AADHAAR',
-    category: 'Identity & Gov IDs',
-    pattern: '^[2-9]{1}[0-9]{3}\\s[0-9]{4}\\s[0-9]{4}$',
-    confidenceThreshold: 95,
-    algorithm: 'Verhoeff Checksum + Regex',
-    enabled: true,
-    matchedCount: 98,
-    complianceRef: 'DPDP Act 2023 / UIDAI Standard'
-  },
-  {
-    id: 'rule-2',
-    name: 'Indian Permanent Account Number (PAN)',
-    identifier: 'PII_IN_PAN',
-    category: 'Financial Data',
-    pattern: '^[A-Z]{5}[0-9]{4}[A-Z]{1}$',
-    confidenceThreshold: 98,
-    algorithm: 'Strict Format Regex + Check Digit',
-    enabled: true,
-    matchedCount: 142,
-    complianceRef: 'Income Tax Act / DPDP Act'
-  },
-  {
-    id: 'rule-3',
-    name: 'Credit / Debit Card (Luhn Algorithm)',
-    identifier: 'PII_CARD_LUHN',
-    category: 'Financial Data',
-    pattern: '^4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}$',
-    confidenceThreshold: 99,
-    algorithm: 'MOD-10 Luhn Check',
-    enabled: true,
-    matchedCount: 56,
-    complianceRef: 'PCI-DSS v4.0'
-  },
-  {
-    id: 'rule-4',
-    name: 'Indian Passport Number',
-    identifier: 'PII_IN_PASSPORT',
-    category: 'Identity & Gov IDs',
-    pattern: '^[A-PR-WYa-pr-wy][1-9]\\d\\s?\\d{4}[1-9]$',
-    confidenceThreshold: 92,
-    algorithm: 'Regex + Context Classifier',
-    enabled: true,
-    matchedCount: 34,
-    complianceRef: 'Ministry of External Affairs / DPDP'
-  },
-  {
-    id: 'rule-5',
-    name: 'Electronic Health Record (EHR / ICD-10)',
-    identifier: 'PII_HEALTH_ICD10',
-    category: 'Health & Biometrics',
-    pattern: '^[A-TV-Z][0-9][0-9AB]\\.?[0-9A-TV-Z]{0,4}$',
-    confidenceThreshold: 88,
-    algorithm: 'Biomedical Named Entity Recognition (NER)',
-    enabled: true,
-    matchedCount: 42,
-    complianceRef: 'HIPAA & DPDP Act'
-  },
-  {
-    id: 'rule-6',
-    name: 'International Phone Number (E.164)',
-    identifier: 'PII_PHONE_E164',
-    category: 'Contact Information',
-    pattern: '^\\+?[1-9]\\d{1,14}$',
-    confidenceThreshold: 94,
-    algorithm: 'libphonenumber parser',
-    enabled: true,
-    matchedCount: 168,
-    complianceRef: 'GDPR / DPDP Act'
-  }
+  { id: 'rule-001', name: 'Aadhaar Number',             identifier: 'IN_AADHAAR',     category: 'Government ID',  pattern: '^[2-9]{1}[0-9]{3}\\s[0-9]{4}\\s[0-9]{4}$',                                algorithm: 'Verhoeff Checksum + Regex', confidenceThreshold: 95, enabled: true },
+  { id: 'rule-002', name: 'PAN Card Number',            identifier: 'IN_PAN',         category: 'Government ID',  pattern: '^[A-Z]{5}[0-9]{4}[A-Z]{1}$',                                             algorithm: 'Regex Pattern',             confidenceThreshold: 95, enabled: true },
+  { id: 'rule-003', name: 'Email Address',              identifier: 'EMAIL_ADDRESS',  category: 'Email ID',       pattern: '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$',                     algorithm: 'Regex Pattern',             confidenceThreshold: 90, enabled: true },
+  { id: 'rule-004', name: 'Phone Number',               identifier: 'PHONE_NUMBER',   category: 'Phone Number',   pattern: '^(\\+91|0)?[6-9][0-9]{9}$',                                              algorithm: 'Regex + libphonenumber',    confidenceThreshold: 88, enabled: true },
+  { id: 'rule-005', name: 'Credit / Debit Card Number', identifier: 'CREDIT_CARD',    category: 'Financial Data', pattern: '^[0-9]{13,19}$',                                                         algorithm: 'Luhn Checksum + Regex',     confidenceThreshold: 92, enabled: true },
+  { id: 'rule-006', name: 'Person Name',                identifier: 'PERSON',         category: 'Name',           pattern: '^[A-Z][a-z]+(\\s[A-Z][a-z]+)+$',                                         algorithm: 'spaCy NER (PERSON)',        confidenceThreshold: 85, enabled: true },
 ];
 
 export const mockEvaluation = {
@@ -302,116 +95,187 @@ export const mockEvaluation = {
     recall_change: '+2.1%',
     f1_score: 92.5,
     f1_change: '+1.8%',
-    total_test_samples: 12500,
-    latency_ms: 18.4
+    latency_ms: 18,
   },
   categories: [
-    { name: 'Indian Gov IDs', precision: 96.5, recall: 94.2, f1: 95.3, samples: 3400 },
-    { name: 'Financial & Banking', precision: 95.8, recall: 92.0, f1: 93.9, samples: 3100 },
-    { name: 'Contact & Addresses', precision: 94.1, recall: 91.8, f1: 92.9, samples: 2800 },
-    { name: 'Health & Medical', precision: 89.2, recall: 88.5, f1: 88.8, samples: 1800 },
-    { name: 'Online Telemetry & IP', precision: 93.4, recall: 89.5, f1: 91.4, samples: 1400 }
+    { name: 'Name',           precision: 94.1, recall: 91.8, f1: 92.9 },
+    { name: 'Email ID',       precision: 96.5, recall: 94.2, f1: 95.3 },
+    { name: 'Phone Number',   precision: 95.8, recall: 92.0, f1: 93.9 },
+    { name: 'Financial Data', precision: 93.4, recall: 89.5, f1: 91.4 },
+    { name: 'Government ID',  precision: 89.2, recall: 88.5, f1: 88.8 },
   ],
   confusion_matrix: {
-    true_positive: 11400,
-    false_positive: 280,
-    false_negative: 320,
-    true_negative: 8200
-  }
+    true_positive: 8000,
+    false_positive: 529,
+    false_negative: 772,
+    true_negative: 3199,
+  },
 };
 
 export const mockReports = [
-  {
-    id: 'rep-01',
-    title: 'DPDP Act 2023 Readiness & Data Fiduciary Audit',
-    framework: 'India DPDP Act 2023',
-    generatedDate: 'Oct 18, 2026',
-    score: '94 / 100',
-    status: 'Ready for Review',
-    summary: 'Assessed all 28 data sources for lawful consent, notice obligations, purpose limitation and breach reporting mechanisms.'
-  },
-  {
-    id: 'rep-02',
-    title: 'GDPR Article 30 Records of Processing Activities (RoPA)',
-    framework: 'EU GDPR',
-    generatedDate: 'Oct 14, 2026',
-    score: '91 / 100',
-    status: 'Certified',
-    summary: 'Automated synthesis of controller-processor data inventory, cross-border transfers and retention periods.'
-  },
-  {
-    id: 'rep-03',
-    title: 'Quarterly Evidence Gap & Remediation Ledger',
-    framework: 'Internal Privacy Governance',
-    generatedDate: 'Oct 10, 2026',
-    score: '88 / 100',
-    status: 'Action Required',
-    summary: 'Identified 28 unassigned or missing metadata entries across S3 underwriting documents and vision-ai encodings.'
-  }
+  { id: 'rep-001', title: 'Evidence Inventory Summary',         framework: 'Technical Evidence', summary: 'Complete inventory of discovered personal data fields with documented purpose, retention, and owner metadata.', generatedDate: '2026-10-18', score: '91% documented', status: 'Ready' },
+  { id: 'rep-002', title: 'Evidence Gap Register',              framework: 'Technical Evidence', summary: 'List of discovered personal data fields missing purpose, retention, or owner metadata.',                          generatedDate: '2026-10-18', score: '28 gaps open',   status: 'Ready' },
+  { id: 'rep-003', title: 'Detection Rules Configuration',      framework: 'Technical Evidence', summary: 'Snapshot of active configurable detection rules and confidence thresholds.',                                     generatedDate: '2026-10-17', score: '6 rules active', status: 'Ready' },
 ];
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+// ---- Keep all mockX exports exactly as they are ----
+// (mockSummary, mockCharts, mockInventory, mockEvidenceGaps,
+//  mockRules, mockEvaluation, mockReports)
 
-// API Endpoints with graceful fallback
 export const api = {
-  getSummary: async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/dashboard/summary`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockSummary;
+  // ---- READ (already used by your pages) ----
+  getSummary:      () => get('/dashboard/summary', mockSummary),
+  getCharts:       () => get('/dashboard/charts',  mockCharts),
+  getInventory:    () => get('/inventory/',        mockInventory),
+  getEvidenceGaps: () => get('/evidence-gaps/',    mockEvidenceGaps),
+  getRules:        () => get('/rules/',            mockRules),
+  getEvaluation:   () => get('/evaluation/',       mockEvaluation),
+  getReports:      () => get('/reports/',          mockReports),
+
+ 
+  updateInventory: async (id, patch) => {
+    try { return (await client.patch(`/inventory/${id}`, patch)).data; }
+    catch (err) {
+      if (USE_MOCK) { console.warn('[mock] updateInventory', err.message); return { id, ...patch }; }
+      throw err;
     }
   },
 
-  getCharts: async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/dashboard/charts`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockCharts;
+  resolveGap: async (id, metadata) => {
+    try { return (await client.post(`/evidence-gaps/${id}/resolve`, metadata)).data; }
+    catch (err) {
+      if (USE_MOCK) { console.warn('[mock] resolveGap', err.message); return { id, ...metadata }; }
+      throw err;
     }
   },
 
-  getInventory: async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/inventory/`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockInventory;
+  toggleRule: async (id) => {
+    try { return (await client.post(`/rules/${id}/toggle`)).data; }
+    catch (err) {
+      if (USE_MOCK) { console.warn('[mock] toggleRule', err.message); return { id }; }
+      throw err;
     }
   },
 
-  getEvidenceGaps: async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/evidence-gaps/`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockEvidenceGaps;
+  createRule: async (rule) => {
+    try { return (await client.post('/rules/', rule)).data; }
+    catch (err) {
+      if (USE_MOCK) {
+        console.warn('[mock] createRule', err.message);
+        return { ...rule, id: `rule-${Date.now()}`, enabled: true, matchedCount: 0 };
+      }
+      throw err;
     }
   },
 
-  getRules: async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/rules/`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockRules;
+  testRules: async (text) => {
+    try { return (await client.post('/rules/test', { text })).data; }
+    catch (err) {
+      if (USE_MOCK) { console.warn('[mock] testRules', err.message); return []; }
+      throw err;
     }
   },
 
-  getEvaluation: async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/evaluation/`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockEvaluation;
+    testSqlConnection: async (config) => {
+    try { return (await client.post('/scan/test-connection', config)).data; }
+    catch (err) {
+      if (USE_MOCK) {
+        if (!config.host?.trim()) {
+          return { success: false, message: 'Host is required', tables: [] };
+        }
+        return { success: true, message: 'Connection successful (mock)', tables: ['users', 'orders', 'events'] };
+      }
+      throw err;
     }
   },
 
-  getReports: async () => {
+  uploadCsv: async (file) => {
     try {
-      const res = await axios.get(`${API_BASE_URL}/reports/`, { timeout: 1500 });
-      return res.data;
-    } catch {
-      return mockReports;
+      const fd = new FormData();
+      fd.append('file', file);
+      return (await client.post('/scan/upload', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })).data;
+    } catch (err) {
+      if (USE_MOCK) {
+        return { scanId: `mock-upload-${Date.now()}`, rowCount: 1000, columns: ['name', 'email'] };
+      }
+      throw err;
     }
-  }
+  },
+
+  startScan: async (payload) => {
+    try { return (await client.post('/scan/start', payload)).data; }
+    catch (err) {
+      if (USE_MOCK) {
+        const scanId = `mock-scan-${Date.now()}`;
+        mockScans.set(scanId, { startedAt: Date.now(), payload });
+        return { scanId };
+      }
+      throw err;
+    }
+  },
+
+  getScan: async (scanId) => {
+    try { return (await client.get(`/scan/${scanId}`)).data; }
+    catch (err) {
+      if (USE_MOCK) {
+        const state = mockScans.get(scanId);
+        if (!state) return { status: 'unknown', progress: 0, logs: [] };
+
+        const elapsed = Date.now() - state.startedAt;
+        const progress = Math.min(100, Math.round((elapsed / 6000) * 100));
+        const t = (ms) => new Date(state.startedAt + ms).toLocaleTimeString();
+
+        const logs = [
+          { text: 'Initiating discovery engine…', time: t(0) },
+        ];
+        if (progress >= 20) logs.push({ text: 'Parsing schema and column headers…',       time: t(1200) });
+        if (progress >= 38) logs.push({ text: 'Sampling data rows with ML classifier…',   time: t(2300) });
+        if (progress >= 55) logs.push({ text: 'Applying regex & checksum algorithms…',    time: t(3300) });
+        if (progress >= 72) logs.push({ text: 'Running NER on text columns…',              time: t(4300) });
+        if (progress >= 88) logs.push({ text: 'Mapping findings to frameworks…',           time: t(5300) });
+        if (progress >= 100) logs.push({ text: 'Scan complete — findings ready.',          time: t(6000) });
+
+        return {
+          status: progress >= 100 ? 'completed' : 'running',
+          progress,
+          logs,
+        };
+      }
+      throw err;
+    }
+  },
+  getScanResults: (scanId) =>
+    client.get(`/scan/${scanId}/results`).then(r => r.data),
+
+    downloadReport: async (id, format = 'json', reportData = null) => {
+    try {
+      const res = await client.get(`/reports/${id}/download`, {
+        params: { format },
+        responseType: 'blob'
+      });
+      triggerDownload(res.data, `${id}_report.${format}`);
+    } catch (err) {
+      if (USE_MOCK && reportData) {
+        console.warn('[mock] downloadReport', err.message);
+        const body = format === 'json'
+          ? JSON.stringify(reportData, null, 2)
+          : `PDF generation requires backend.\n\nReport: ${reportData.title ?? id}\n${JSON.stringify(reportData, null, 2)}`;
+        const mime = format === 'json' ? 'application/json' : 'text/plain';
+        triggerDownload(new Blob([body], { type: mime }), `${id}_report.${format}`);
+        return;
+      }
+      throw err;
+    }
+  },
 };

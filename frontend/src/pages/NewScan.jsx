@@ -1,5 +1,6 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../services/api';
 import {
   Database,
   Play,
@@ -38,7 +39,7 @@ const SQL_DIALECTS = ['PostgreSQL', 'MySQL', 'SQLite'];
 export default function NewScan() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
-
+  const pollRef = useRef(null);   
   // Source mode
   const [sourceMode, setSourceMode] = useState('csv');
 
@@ -71,6 +72,15 @@ export default function NewScan() {
   const [scanLogs, setScanLogs] = useState([]);
   const [scanCompleted, setScanCompleted] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, []);
+
   // ── CSV handlers ─────────────────────────────────────────────────────────────
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -90,47 +100,73 @@ export default function NewScan() {
   // ── SQL handlers ──────────────────────────────────────────────────────────────
   const handleSqlChange = (key, value) => setSqlConfig(prev => ({ ...prev, [key]: value }));
 
-  const handleTestConnection = () => {
+    const handleTestConnection = async () => {
     setIsTestingConn(true);
     setConnStatus(null);
-    setTimeout(() => {
+    try {
+      const res = await api.testSqlConnection(sqlConfig);
+      setConnStatus(res.success ? 'success' : 'error');
+    } catch (err) {
+      setConnStatus('error');
+      console.error('test connection failed', err);
+    } finally {
       setIsTestingConn(false);
-      // Simulate a successful connection if host is filled
-      setConnStatus(sqlConfig.host.trim() ? 'success' : 'error');
-    }, 1800);
+    }
   };
-
   // ── Scan launch ───────────────────────────────────────────────────────────────
   const canLaunch = sourceMode === 'csv' ? !!csvFile : connStatus === 'success';
 
-  const handleStartScan = () => {
-    if (!canLaunch) return;
+    const handleStartScan = async () => {
+    if (!canLaunch || isScanning) return;
+
     setIsScanning(true);
-    setProgress(5);
+    setProgress(0);
     setScanCompleted(false);
+    setScanLogs([]);
 
-    const sourceName = sourceMode === 'csv'
-      ? `CSV: ${csvFile.name}`
-      : `${sqlConfig.dialect} → ${sqlConfig.host}/${sqlConfig.dbName}`;
+    try {
+      // 1. Upload CSV if that's the chosen source
+      let sourceRef;
+      if (sourceMode === 'csv') {
+        const upload = await api.uploadCsv(csvFile);
+        sourceRef = upload.scanId;
+      } else {
+        sourceRef = sqlConfig;
+      }
 
-    setScanLogs([{ text: `Initiating discovery engine — source: ${sourceName}`, time: new Date().toLocaleTimeString() }]);
+      // 2. Kick off the scan
+      const { scanId } = await api.startScan({
+        sourceType: sourceMode,
+        sourceRef,
+        scanMode,
+        threshold,
+        frameworks,
+      });
 
-    const steps = [
-      { p: 20, log: 'Parsing schema and column headers...' },
-      { p: 38, log: 'Sampling data rows with ML-based classifier...' },
-      { p: 55, log: 'Applying regex & Verhoeff checksum for Aadhaar / PAN detection...' },
-      { p: 72, log: 'Running Named Entity Recognition (NER) on text columns...' },
-      { p: 88, log: `Mapping findings to ${Object.entries(frameworks).filter(([,v])=>v).map(([k])=>k.toUpperCase()).join(', ')} regulatory framework(s)...` },
-      { p: 100, log: 'Scan complete — 342 PII fields discovered, 28 evidence gaps flagged.' },
-    ];
+      // 3. Poll every 1 second until completed or failed
+      pollRef.current = setInterval(async () => {
+        try {
+          const s = await api.getScan(scanId);
+          setProgress(s.progress ?? 0);
+          setScanLogs(s.logs ?? []);
 
-    steps.forEach((step, idx) => {
-      setTimeout(() => {
-        setProgress(step.p);
-        setScanLogs(prev => [...prev, { text: step.log, time: new Date().toLocaleTimeString() }]);
-        if (step.p === 100) { setIsScanning(false); setScanCompleted(true); }
-      }, (idx + 1) * 900);
-    });
+          if (s.status === 'completed' || s.status === 'failed') {
+            clearInterval(pollRef.current);
+            pollRef.current = null;
+            setIsScanning(false);
+            setScanCompleted(s.status === 'completed');
+          }
+        } catch (pollErr) {
+          clearInterval(pollRef.current);
+          pollRef.current = null;
+          setIsScanning(false);
+          console.error('scan poll failed', pollErr);
+        }
+      }, 1000);
+    } catch (err) {
+      setIsScanning(false);
+      alert('Scan start failed: ' + (err.response?.data?.detail ?? err.message));
+    }
   };
 
   return (

@@ -36,9 +36,24 @@ export default function Inventory() {
     setIsModalOpen(true);
   };
 
-  const handleSave = (updated) => {
-    setInventory(prev => prev.map(i => i.id === updated.id ? updated : i));
-  };
+  const handleSave = async (updated) => {
+  try {
+    const saved = await api.updateInventory(updated.id, {
+      purpose:     updated.purpose,
+      retention:   updated.retention,
+      sensitivity: updated.sensitivity,
+      encryption:  updated.encryption,
+      department:  updated.department,
+      status:      updated.status,
+    });
+    setInventory(prev => prev.map(i =>
+      i.id === saved.id ? { ...i, ...saved } : i
+    ));
+  } catch (err) {
+    alert('Failed to save metadata: ' + (err.response?.data?.detail ?? err.message));
+    throw err; 
+  }
+};
 
   const filtered = inventory.filter(item => {
     const matchesSearch = item.field.toLowerCase().includes(search.toLowerCase()) ||
@@ -83,7 +98,7 @@ export default function Inventory() {
             </span>
           </div>
           <p className="text-slate-500 text-sm mt-0.5">
-            Complete registry of discovered personal data assets with processing legitimacy & statutory retention evidence.
+            Complete registry of discovered personal data assets with documented purpose and retention evidence.
           </p>
         </div>
 
@@ -117,11 +132,11 @@ export default function Inventory() {
           className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
         >
           <option value="All">All Data Classes</option>
-          <option value="Identity & Gov IDs">Identity & Gov IDs</option>
+          <option value="Name">Name</option>
+          <option value="Email ID">Email ID</option>
+          <option value="Phone Number">Phone Number</option>
           <option value="Financial Data">Financial Data</option>
-          <option value="Contact Information">Contact Information</option>
-          <option value="Health & Biometrics">Health & Biometrics</option>
-          <option value="Online Identifiers">Online Identifiers</option>
+          <option value="Government ID">Government ID</option>
         </select>
 
         {/* Status Filter */}

@@ -2,27 +2,34 @@ import { useState } from 'react';
 import { X, ShieldCheck, Check, AlertCircle } from 'lucide-react';
 
 function ModalForm({ item, onClose, onSave }) {
+   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     purpose: item.purpose !== 'Unspecified' ? (item.purpose || '') : '',
     retention: item.retention !== 'Undefined' ? (item.retention || '') : '',
     department: item.department || 'Compliance & Risk',
     sensitivity: item.sensitivity || 'High',
-    encryption: item.encryption || 'AES-256 GCM',
-    dpdpConsent: true
+    encryption: item.encryption || 'AES-256 GCM',    
   });
 
-  const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave({
-      ...item,
-      purpose: formData.purpose || 'Documented in Governance Charter',
-      retention: formData.retention || '3 Years statutory',
-      department: formData.department,
-      sensitivity: formData.sensitivity,
-      encryption: formData.encryption,
-      status: 'Matched'
-    });
-    onClose();
+    setSaving(true);
+    try {
+      await onSave({
+        ...item,
+        purpose: formData.purpose || 'Documented in Governance Charter',
+        retention: formData.retention || '3 Years statutory',
+        department: formData.department,
+        sensitivity: formData.sensitivity,
+        encryption: formData.encryption,
+        status: 'Matched'
+      });
+      onClose();
+    } catch (err) {
+      
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -51,7 +58,7 @@ function ModalForm({ item, onClose, onSave }) {
         <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 flex items-start gap-2.5">
           <AlertCircle size={16} className="text-blue-600 shrink-0 mt-0.5" />
           <p>
-            Under <strong>DPDP Act Sec 6 & GDPR Art 5</strong>, all personal data items must maintain documented processing purpose, retention period, and assigned fiduciary owner.
+            To complete the evidence record, each discovered personal data item should have a documented processing purpose, retention period, and assigned owner.
           </p>
         </div>
 
@@ -69,7 +76,7 @@ function ModalForm({ item, onClose, onSave }) {
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-            Lawful Processing Purpose *
+            Documented Processing Purpose *
           </label>
           <input 
             type="text" 
@@ -153,12 +160,13 @@ function ModalForm({ item, onClose, onSave }) {
           >
             Cancel
           </button>
-          <button
+                   <button
             type="submit"
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+            disabled={saving}
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-xs hover:shadow-sm transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Check size={16} />
-            Save & Certify Field
+            {saving ? 'Saving…' : 'Save & Certify Field'}
           </button>
         </div>
       </form>
