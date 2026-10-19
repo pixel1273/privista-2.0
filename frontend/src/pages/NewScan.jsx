@@ -33,7 +33,7 @@ const SOURCE_MODES = [
 ];
 
 // ─── SQL Dialect options ───────────────────────────────────────────────────────
-const SQL_DIALECTS = ['PostgreSQL', 'MySQL', 'Microsoft SQL Server', 'SQLite'];
+const SQL_DIALECTS = ['PostgreSQL', 'MySQL', 'SQLite'];
 
 export default function NewScan() {
   const navigate = useNavigate();

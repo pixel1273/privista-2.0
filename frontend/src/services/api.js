@@ -4,8 +4,8 @@ const API_BASE_URL = 'http://localhost:8000/api';
 
 // Fallback & Realistic Initial Mock Data
 export const mockSummary = {
-  total_sources: 28,
-  total_sources_sub: '8 Databases, 14 APIs, 6 Cloud Buckets',
+  total_sources: 14,
+  total_sources_sub: '9 PostgreSQL, 3 MySQL, 2 SQLite databases',
   pii_fields: 342,
   pii_change: '+18 in last 7 days',
   metadata_matched: 314,
@@ -74,7 +74,7 @@ export const mockInventory = [
     id: 'inv-3',
     field: 'customer_email',
     class: 'Contact Information',
-    source: 'MongoDB (auth_cluster.accounts)',
+    source: 'MySQL (auth_db.user_accounts)',
     purpose: 'User Authentication & Notifications',
     retention: 'Active Account + 90 days',
     status: 'Matched',
@@ -100,7 +100,7 @@ export const mockInventory = [
     id: 'inv-5',
     field: 'credit_card_hash',
     class: 'Financial Data',
-    source: 'Redis (payment_gateway.tokens)',
+    source: 'Postgres (payments_db.tokenized_cards)',
     purpose: 'Recurring Subscription Billing',
     retention: 'PCI-DSS Tokenized / 30 Days',
     status: 'Matched',
@@ -113,12 +113,12 @@ export const mockInventory = [
     id: 'inv-6',
     field: 'medical_history_notes',
     class: 'Health & Biometrics',
-    source: 'S3 (claims-bucket/underwriting_docs)',
+    source: 'MySQL (claims_db.underwriting_records)',
     purpose: 'Unspecified',
     retention: 'Undefined',
     status: 'Evidence Gap',
     sensitivity: 'Critical',
-    encryption: 'SSE-S3 standard',
+    encryption: 'AES-256 at rest',
     matchedDate: '2026-10-19',
     department: 'Insurance Claims'
   },
@@ -126,7 +126,7 @@ export const mockInventory = [
     id: 'inv-7',
     field: 'biometric_face_vector',
     class: 'Health & Biometrics',
-    source: 'S3 (vision-ai-bucket/face_encodings)',
+    source: 'Postgres (ai_db.face_encodings)',
     purpose: 'Fraud Prevention & Liveness Detection',
     retention: 'Undefined',
     status: 'Evidence Gap',
@@ -139,7 +139,7 @@ export const mockInventory = [
     id: 'inv-8',
     field: 'ip_address_raw',
     class: 'Online Identifiers',
-    source: 'Kafka (clickstream_events)',
+    source: 'SQLite (analytics_db.clickstream_log)',
     purpose: 'Anomaly Detection & Geolocation',
     retention: '30 Days Rolling',
     status: 'Matched',
@@ -165,7 +165,7 @@ export const mockInventory = [
     id: 'inv-10',
     field: 'device_fingerprint_id',
     class: 'Online Identifiers',
-    source: 'MongoDB (session_store.tokens)',
+    source: 'MySQL (security_db.session_tokens)',
     purpose: 'Session hijacking protection',
     retention: 'Undefined',
     status: 'Evidence Gap',
@@ -180,7 +180,7 @@ export const mockEvidenceGaps = [
   {
     id: 'gap-1',
     field: 'medical_history_notes',
-    source: 'S3 (claims-bucket/underwriting_docs)',
+    source: 'MySQL (claims_db.underwriting_records)',
     class: 'Health & Biometrics',
     severity: 'High',
     missingAttributes: ['Business Purpose', 'Retention Schedule', 'Data Protection Impact Assessment (DPIA)'],
@@ -190,7 +190,7 @@ export const mockEvidenceGaps = [
   {
     id: 'gap-2',
     field: 'biometric_face_vector',
-    source: 'S3 (vision-ai-bucket/face_encodings)',
+    source: 'Postgres (ai_db.face_encodings)',
     class: 'Health & Biometrics',
     severity: 'Critical',
     missingAttributes: ['Retention Schedule', 'Explicit Consent Tracking Mechanism'],
@@ -200,12 +200,12 @@ export const mockEvidenceGaps = [
   {
     id: 'gap-3',
     field: 'device_fingerprint_id',
-    source: 'MongoDB (session_store.tokens)',
+    source: 'MySQL (security_db.session_tokens)',
     class: 'Online Identifiers',
     severity: 'Medium',
     missingAttributes: ['Retention Schedule', 'Encryption at Rest'],
     lawViolation: 'ePrivacy Directive & DPDP Sec 8(5)',
-    recommendation: 'Implement 60-day auto-expiry TTL on MongoDB collection index and enable TLS encryption.'
+    recommendation: 'Implement 60-day auto-expiry TTL on session_tokens table rows and enable column-level AES-256 encryption.'
   },
   {
     id: 'gap-4',
