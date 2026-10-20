@@ -5,6 +5,7 @@ import {
   Download, 
   CheckCircle2, 
   AlertTriangle, 
+  MinusCircle,
   Edit3
 } from 'lucide-react';
 import { api, mockInventory } from '../services/api';
@@ -147,6 +148,7 @@ export default function Inventory() {
         >
           <option value="All">All Statuses</option>
           <option value="Matched">Matched</option>
+          <option value="Non-PII">Non-PII</option>
           <option value="Evidence Gap">Evidence Gap</option>
         </select>
 
@@ -160,6 +162,7 @@ export default function Inventory() {
           <option value="Critical">Critical</option>
           <option value="High">High</option>
           <option value="Medium">Medium</option>
+          <option value="None">None</option>
           <option value="Low">Low</option>
         </select>
       </div>
@@ -196,9 +199,10 @@ export default function Inventory() {
                     <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded inline-block mt-0.5 ${
                       item.sensitivity === 'Critical' ? 'bg-red-50 text-red-700 border border-red-200' :
                       item.sensitivity === 'High' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                      item.sensitivity === 'None' ? 'bg-slate-50 text-slate-500 border border-slate-200' :
                       'bg-blue-50 text-blue-700 border border-blue-200'
                     }`}>
-                      {item.sensitivity} Tier
+                      {item.sensitivity === 'None' ? 'Non-PII' : `${item.sensitivity} Tier`}
                     </span>
                   </td>
 
@@ -229,6 +233,11 @@ export default function Inventory() {
                         <CheckCircle2 size={12} />
                         Matched
                       </span>
+                    ) : item.status === 'Non-PII' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                        <MinusCircle size={12} />
+                        Non-PII
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                         <AlertTriangle size={12} />
@@ -243,7 +252,7 @@ export default function Inventory() {
                       className="px-2.5 py-1 text-xs font-semibold text-blue-700 hover:text-blue-800 hover:bg-blue-50 rounded-md transition-colors cursor-pointer inline-flex items-center gap-1"
                     >
                       <Edit3 size={13} />
-                      {item.status === 'Matched' ? 'Edit' : 'Fix Gap'}
+                      {item.status === 'Matched' ? 'Edit' : item.status === 'Non-PII' ? 'View' : 'Fix Gap'}
                     </button>
                   </td>
                 </tr>

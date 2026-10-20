@@ -6,6 +6,7 @@ import {
   ShieldCheck, 
   CheckCircle2, 
   AlertTriangle, 
+  MinusCircle,
   ArrowUpRight, 
   ArrowRight,
   Search,
@@ -405,6 +406,11 @@ export default function Dashboard() {
                         <CheckCircle2 size={12} />
                         Matched
                       </span>
+                    ) : row.status === 'Non-PII' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                        <MinusCircle size={12} />
+                        Non-PII
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                         <AlertTriangle size={12} />
@@ -417,7 +423,7 @@ export default function Dashboard() {
                       onClick={() => handleOpenEdit(row)}
                       className="px-2.5 py-1 text-xs font-semibold text-blue-700 hover:text-blue-800 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
                     >
-                      {row.status === 'Matched' ? 'Edit Details' : 'Resolve Gap'}
+                      {row.status === 'Matched' ? 'Edit Details' : row.status === 'Non-PII' ? 'View' : 'Resolve Gap'}
                     </button>
                   </td>
                 </tr>

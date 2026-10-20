@@ -22,6 +22,21 @@ def scan_csv(file_path: str) -> list[dict]:
         result = analyze_column(column, values)
 
         if not result:
+            # Field not recognized by any detection rule → classify as Non-PII
+            evidence_list.append({
+                "field": column,
+                "class": "Non-PII",
+                "source": file_path,
+                "purpose": "N/A",
+                "retention": "N/A",
+                "department": "N/A",
+                "sensitivity": "None",
+                "encryption": "N/A",
+                "status": "Non-PII",
+                "pii_type": "NONE",
+                "confidence": 0.0,
+                "missing_attributes": [],
+            })
             continue
 
         meta = lookup_metadata(file_path, column)
@@ -75,10 +90,26 @@ def scan_sql(connection_string: str) -> list[dict]:
                 continue
 
             result = analyze_column(col_name, values)
+            source = f"{table}.{col_name}"
+
             if not result:
+                # Field not recognized by any detection rule → classify as Non-PII
+                evidence_list.append({
+                    "field": col_name,
+                    "class": "Non-PII",
+                    "source": source,
+                    "purpose": "N/A",
+                    "retention": "N/A",
+                    "department": "N/A",
+                    "sensitivity": "None",
+                    "encryption": "N/A",
+                    "status": "Non-PII",
+                    "pii_type": "NONE",
+                    "confidence": 0.0,
+                    "missing_attributes": [],
+                })
                 continue
 
-            source = f"{table}.{col_name}"
             meta = lookup_metadata(source, col_name)
 
             evidence_list.append({
