@@ -119,15 +119,74 @@ def list_inventory():
 
 @router.patch("/inventory/{item_id}")
 def update_inventory(item_id: str, patch: dict = Body(...)):
+    # If item does not exist yet (e.g. previous scan before restart or client-side record), upsert it gracefully
     if item_id not in store.inventory:
-        raise HTTPException(status_code=404, detail="Inventory item not found")
+        store.inventory[item_id] = {
+            "id": item_id,
+            "field": patch.get("field", item_id),
+            "class": patch.get("class", "Unclassified"),
+            "source": patch.get("source", "Evidence Store"),
+            "purpose": patch.get("purpose") or "Unspecified",
+            "retention": patch.get("retention") or "Undefined",
+            "sensitivity": patch.get("sensitivity", "Medium"),
+            "encryption": patch.get("encryption", "AES-256 GCM"),
+            "department": patch.get("department") or "Compliance & Risk",
+            "status": patch.get("status", "Evidence Gap"),
+            "pii_type": patch.get("pii_type", ""),
+            "confidence": patch.get("confidence", 1.0),
+            "missing_attributes": [],
+        }
+
     item = store.inventory[item_id]
-    for key in ("purpose", "retention", "sensitivity", "encryption", "department", "status"):
+    for key in ("field", "class", "source", "purpose", "retention", "sensitivity", "encryption", "department", "status", "pii_type"):
         if key in patch and patch[key] is not None:
             item[key] = patch[key]
-    item["missing_attributes"] = [k for k in REQUIRED_ATTRS if not item.get(k)]
-    item["status"] = "Matched" if not item["missing_attributes"] else "Evidence Gap"
+
+    is_non_pii = (
+        item.get("class") == "Non-PII"
+        or item.get("status") == "Non-PII"
+        or item.get("sensitivity") == "None"
+        or patch.get("status") == "Non-PII"
+        or patch.get("class") == "Non-PII"
+    )
+
+    if is_non_pii:
+        item["status"] = "Non-PII"
+        item["class"] = item.get("class") if item.get("class") != "Unclassified" else "Non-PII"
+        item["missing_attributes"] = []
+    else:
+        item["missing_attributes"] = [k for k in REQUIRED_ATTRS if not item.get(k)]
+        item["status"] = "Matched" if not item["missing_attributes"] else "Evidence Gap"
+
+    # Save persisted store state
+    store.save_store()
     return item
+
+@router.delete("/inventory/{item_id}")
+def delete_inventory(item_id: str):
+    """
+    Deletes an inventory record ONLY if it is classified as Non-PII.
+    Personal Data (PII) findings are immutable to maintain legal and audit evidence integrity.
+    """
+    item = store.inventory.get(item_id)
+    if not item:
+        return {"success": True, "deleted_id": item_id, "message": "Item already removed"}
+
+    is_non_pii = (
+        item.get("status") == "Non-PII"
+        or item.get("class") == "Non-PII"
+        or str(item.get("sensitivity", "")).lower() == "none"
+        or str(item.get("pii_type", "")).upper() == "NONE"
+    )
+    if not is_non_pii:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: Only Non-PII items can be deleted from the evidence inventory. Personal data evidence records must be maintained for audit integrity."
+        )
+
+    del store.inventory[item_id]
+    store.save_store()
+    return {"success": True, "deleted_id": item_id, "message": f"Non-PII record '{item.get('field')}' deleted from inventory"}
 
 @router.get("/evidence-gaps/")
 def list_gaps():
@@ -172,6 +231,7 @@ def resolve_gap(gap_id: str, payload: dict = Body(...)):
         target.update(new_meta)
         target["missing_attributes"] = missing
         target["status"] = "Matched" if not missing else "Evidence Gap"
+    store.save_store()
     return {"gapId": gap_id, "resolved": True, "item": target}
 
 
@@ -236,18 +296,47 @@ def get_evaluation():
 def list_reports():
     return list(store.reports.values())
 
+@router.get("/reports/{report_id}")
+def get_report(report_id: str):
+    from app.services.report_service import get_report_data
+    report = get_report_data(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found")
+    return report
+
 @router.get("/reports/{report_id}/download")
 def download_report(report_id: str, format: str = "json"):
     from fastapi.responses import Response
     import json
-    report = store.reports.get(report_id)
-    if not report:
-        raise HTTPException(status_code=404, detail="Report not found")
-    if format == "json":
-        body = json.dumps(report, indent=2)
-        return Response(content=body, media_type="application/json",
-                        headers={"Content-Disposition": f'attachment; filename="{report_id}.json"'})
-    raise HTTPException(status_code=400, detail="Only format=json is supported")
+    from app.services.report_service import get_report_data, generate_pdf_report
+
+    report_data = get_report_data(report_id)
+    if not report_data:
+        raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found")
+
+    fmt = (format or "json").lower().strip()
+    if fmt == "json":
+        body = json.dumps(report_data, indent=2)
+        return Response(
+            content=body,
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{report_id}.json"'}
+        )
+    elif fmt == "pdf":
+        try:
+            pdf_bytes = generate_pdf_report(report_data)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f'attachment; filename="{report_id}.pdf"'}
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"PDF generation failed: {e}")
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported format '{format}'. Supported formats: 'json', 'pdf'."
+        )
 
 
 @router.post("/scan/test-connection")
@@ -299,10 +388,12 @@ def _run_scan_job(scan_id: str, req: ScanStartRequest):
         time.sleep(0.4)
         log("Parsing schema and column headers…", 20)
         time.sleep(0.4)
+        active_checklist = [k for k, v in req.checklist.items() if v] if req.checklist else REQUIRED_ATTRS
+
         if req.sourceType == "csv":
             path = store.uploads.get(req.sourceRef, "")
             log("Sampling data rows with ML classifier…", 40)
-            results = scan_csv(path) if path and os.path.exists(path) else []
+            results = scan_csv(path, active_checklist) if path and os.path.exists(path) else []
         else:
             log("Connecting to SQL database…", 40)
             cfg = req.sourceRef or {}
@@ -310,11 +401,11 @@ def _run_scan_job(scan_id: str, req: ScanStartRequest):
                 f"sqlite:///{cfg.get('dbName')}" if cfg.get("dialect", "").lower() == "sqlite"
                 else f"postgresql://{cfg.get('username','')}:{cfg.get('password','')}@{cfg.get('host','')}:{cfg.get('port','5432')}/{cfg.get('dbName','')}"
             )
-            results = scan_sql(conn_str)
+            results = scan_sql(conn_str, active_checklist)
         time.sleep(0.4)
         log("Applying regex & checksum algorithms…", 60)
         time.sleep(0.4)
-        log("Mapping findings to frameworks…", 80)
+        log("Checking against evidence checklist…", 80)
         # Populate store
         for r in results:
             inv_id = f"inv-{len(store.inventory) + 1:03d}"
@@ -322,6 +413,7 @@ def _run_scan_job(scan_id: str, req: ScanStartRequest):
             store.inventory[inv_id] = r
             if r["status"] == "Evidence Gap":
                 gap_id = f"gap-{len(store.evidence_gaps) + 1:03d}"
+                missing_desc = "Missing " + ", ".join(r["missing_attributes"])
                 store.evidence_gaps[gap_id] = {
                     "id": gap_id,
                     "field": r["field"],
@@ -329,9 +421,10 @@ def _run_scan_job(scan_id: str, req: ScanStartRequest):
                     "class": r["class"],
                     "severity": "Critical" if r["class"] in ("Financial Data", "Government ID") else "High",
                     "recommendation": f"Assign missing metadata for {r['field']}.",
-                    "lawViolation": "Missing " + ", ".join(r["missing_attributes"]),
+                    "gapReason": missing_desc,
                     "missingAttributes": r["missing_attributes"],
                 }
+        store.save_store()
         time.sleep(0.4)
         log("Scan complete — findings ready.", 100)
         job["status"] = "completed"

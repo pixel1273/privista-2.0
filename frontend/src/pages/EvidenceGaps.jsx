@@ -164,22 +164,22 @@ export default function EvidenceGaps() {
                 </button>
               </div>
 
-              {/* Legal Reference & Missing Attributes */}
+              {/* Technical Evidence & Missing Checklist Attributes */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-xs border-t border-slate-100">
                 <div className="bg-slate-50 rounded-lg p-3 border border-slate-200/80">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                    Missing Evidence
+                    Missing Evidence Detail
                   </span>
-                  <p className="font-semibold text-slate-800">{gap.lawViolation}</p>
+                  <p className="font-semibold text-slate-800">{gap.gapReason}</p>
                   <p className="text-slate-500 text-[11px] mt-0.5">{gap.recommendation}</p>
                 </div>
 
                 <div className="bg-slate-50 rounded-lg p-3 border border-slate-200/80">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                    Missing Statutory Artifacts
+                    Missing Checklist Attributes
                   </span>
                   <div className="flex flex-wrap gap-1.5 mt-1">
-                    {gap.missingAttributes.map((attr, idx) => (
+                    {(gap.missingAttributes || []).map((attr, idx) => (
                       <span key={idx} className="bg-white text-slate-700 border border-slate-200 px-2 py-0.5 rounded text-[11px] font-medium">
                         ✗ {attr}
                       </span>

@@ -1,29 +1,30 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  Database, 
-  Shield, 
-  ShieldCheck, 
-  CheckCircle2, 
-  AlertTriangle, 
-  ArrowUpRight, 
+import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  Database,
+  Shield,
+  ShieldCheck,
+  CheckCircle2,
+  AlertTriangle,
+  MinusCircle,
+  ArrowUpRight,
   ArrowRight,
   Search,
   Plus
 } from 'lucide-react';
-import { 
-  PieChart, 
-  Pie, 
-  Cell, 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar 
+import {
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar
 } from 'recharts';
 import { api, mockSummary, mockCharts, mockInventory, mockEvidenceGaps } from '../services/api';
 import MetadataModal from '../components/common/MetadataModal';
@@ -37,6 +38,8 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedField, setSelectedField] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const location = useLocation();
 
   useEffect(() => {
     async function loadData() {
@@ -56,27 +59,28 @@ export default function Dashboard() {
       }
     }
     loadData();
-  }, []);
+  // Re-fetch every time the user navigates to this page (including post-scan)
+  }, [location.key]);
 
   const handleOpenEdit = (item) => {
     setSelectedField(item);
     setIsModalOpen(true);
   };
 
-    const handleSaveMetadata = async (updatedItem) => {
+  const handleSaveMetadata = async (updatedItem) => {
     try {
       const isGapResolution = Boolean(updatedItem.gapId);
 
       if (isGapResolution) {
         // came from a gap card → resolve the gap on the backend
         await api.resolveGap(updatedItem.gapId, {
-          field:       updatedItem.field,
-          source:      updatedItem.source,
-          purpose:     updatedItem.purpose,
-          retention:   updatedItem.retention,
+          field: updatedItem.field,
+          source: updatedItem.source,
+          purpose: updatedItem.purpose,
+          retention: updatedItem.retention,
           sensitivity: updatedItem.sensitivity,
-          encryption:  updatedItem.encryption,
-          department:  updatedItem.department,
+          encryption: updatedItem.encryption,
+          department: updatedItem.department,
         });
 
         // remove the gap by id (not by field — two gaps can share a field name)
@@ -91,12 +95,12 @@ export default function Dashboard() {
       } else {
         // came from a table row → update inventory
         const saved = await api.updateInventory(updatedItem.id, {
-          purpose:     updatedItem.purpose,
-          retention:   updatedItem.retention,
+          purpose: updatedItem.purpose,
+          retention: updatedItem.retention,
           sensitivity: updatedItem.sensitivity,
-          encryption:  updatedItem.encryption,
-          department:  updatedItem.department,
-          status:      updatedItem.status,
+          encryption: updatedItem.encryption,
+          department: updatedItem.department,
+          status: updatedItem.status,
         });
         setInventory(prev => prev.map(i =>
           i.id === saved.id ? { ...i, ...saved } : i
@@ -108,7 +112,7 @@ export default function Dashboard() {
     }
   };
 
-  const filteredInventory = inventory.filter(item => 
+  const filteredInventory = inventory.filter(item =>
     item.field.toLowerCase().includes(searchQuery.toLowerCase()) ||
     item.class.toLowerCase().includes(searchQuery.toLowerCase()) ||
     item.source.toLowerCase().includes(searchQuery.toLowerCase())
@@ -136,7 +140,7 @@ export default function Dashboard() {
             <span className="text-xs font-semibold text-slate-700">{summary.last_scan_date}</span>
           </div>
 
-          <button 
+          <button
             onClick={() => navigate('/scan')}
             className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-xs hover:shadow transition-all cursor-pointer"
           >
@@ -195,7 +199,7 @@ export default function Dashboard() {
         </div>
 
         {/* Evidence Gaps */}
-        <div 
+        <div
           onClick={() => navigate('/gaps')}
           className="bg-white p-5 rounded-xl border border-slate-200 card-shadow card-hover cursor-pointer group"
         >
@@ -236,15 +240,15 @@ export default function Dashboard() {
             <span className="text-xs text-slate-400 font-mono">342 Total</span>
           </div>
           <p className="text-xs text-slate-500 mb-4">Distribution across detected sensitivity domains</p>
-          
+
           <div className="h-56 flex items-center">
             <ResponsiveContainer width="52%" height="100%">
               <PieChart>
-                <Pie 
-                  data={charts.pii_by_class} 
-                  innerRadius={55} 
-                  outerRadius={75} 
-                  paddingAngle={4} 
+                <Pie
+                  data={charts.pii_by_class}
+                  innerRadius={55}
+                  outerRadius={75}
+                  paddingAngle={4}
                   dataKey="value"
                   stroke="#ffffff"
                   strokeWidth={2}
@@ -253,7 +257,7 @@ export default function Dashboard() {
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip 
+                <Tooltip
                   formatter={(value, name) => [`${value} fields`, name]}
                   contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '12px' }}
                 />
@@ -300,26 +304,26 @@ export default function Dashboard() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                 <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} />
-                <Tooltip 
+                <Tooltip
                   contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '12px' }}
                 />
-                <Line 
-                  type="monotone" 
-                  dataKey="value" 
+                <Line
+                  type="monotone"
+                  dataKey="value"
                   name="PII Discovered"
-                  stroke="#2563eb" 
-                  strokeWidth={2.5} 
-                  dot={{ r: 3, fill: '#2563eb' }} 
+                  stroke="#2563eb"
+                  strokeWidth={2.5}
+                  dot={{ r: 3, fill: '#2563eb' }}
                   activeDot={{ r: 5 }}
                 />
-                <Line 
-                  type="monotone" 
-                  dataKey="gaps" 
+                <Line
+                  type="monotone"
+                  dataKey="gaps"
                   name="Unresolved Gaps"
-                  stroke="#94a3b8" 
-                  strokeWidth={2} 
+                  stroke="#94a3b8"
+                  strokeWidth={2}
                   strokeDasharray="4 4"
-                  dot={{ r: 3, fill: '#94a3b8' }} 
+                  dot={{ r: 3, fill: '#94a3b8' }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -345,15 +349,15 @@ export default function Dashboard() {
           <div className="flex items-center gap-3">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder="Filter by field, class, or source..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs w-60 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>
-            <button 
+            <button
               onClick={() => navigate('/inventory')}
               className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
@@ -405,6 +409,11 @@ export default function Dashboard() {
                         <CheckCircle2 size={12} />
                         Matched
                       </span>
+                    ) : row.status === 'Non-PII' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
+                        <MinusCircle size={12} />
+                        Non-PII
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                         <AlertTriangle size={12} />
@@ -413,11 +422,11 @@ export default function Dashboard() {
                     )}
                   </td>
                   <td className="px-6 py-3.5 text-right">
-                    <button 
+                    <button
                       onClick={() => handleOpenEdit(row)}
                       className="px-2.5 py-1 text-xs font-semibold text-blue-700 hover:text-blue-800 hover:bg-blue-50 rounded-md transition-colors cursor-pointer"
                     >
-                      {row.status === 'Matched' ? 'Edit Details' : 'Resolve Gap'}
+                      {row.status === 'Matched' ? 'Edit Details' : row.status === 'Non-PII' ? 'View' : 'Resolve Gap'}
                     </button>
                   </td>
                 </tr>
@@ -438,8 +447,8 @@ export default function Dashboard() {
                 {evidenceGaps.length} Items
               </span>
             </div>
-            <button 
-              onClick={() => navigate('/gaps')} 
+            <button
+              onClick={() => navigate('/gaps')}
               className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
             >
               <span>Manage All</span>
@@ -447,35 +456,34 @@ export default function Dashboard() {
             </button>
           </div>
           <p className="text-xs text-slate-500 mb-4">
-            Discovered PII that violates regulatory standards due to missing legal purpose or retention policies.
+            Discovered PII lacking documented technical evidence for processing purpose or retention metadata.
           </p>
 
           <div className="space-y-3">
             {evidenceGaps.slice(0, 3).map((gap) => (
-              <div 
+              <div
                 key={gap.id}
                 className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-blue-200 transition-all flex items-center justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold text-slate-900 text-xs">{gap.field}</span>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      gap.severity === 'Critical' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
-                    }`}>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${gap.severity === 'Critical' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                      }`}>
                       {gap.severity}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">{gap.recommendation}</p>
                 </div>
 
-                <button 
-                   onClick={() => handleOpenEdit({ 
-    gapId: gap.id, 
-    field: gap.field, 
-    source: gap.source, 
-    purpose: 'Unspecified', 
-    retention: 'Undefined' 
-  })}
+                <button
+                  onClick={() => handleOpenEdit({
+                    gapId: gap.id,
+                    field: gap.field,
+                    source: gap.source,
+                    purpose: 'Unspecified',
+                    retention: 'Undefined'
+                  })}
                   className="shrink-0 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition-all cursor-pointer"
                 >
                   + Add Metadata
@@ -494,8 +502,8 @@ export default function Dashboard() {
                 12,500 Test Samples
               </span>
             </div>
-            <button 
-              onClick={() => navigate('/evaluation')} 
+            <button
+              onClick={() => navigate('/evaluation')}
               className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
             >
               <span>Full Benchmark</span>
@@ -526,19 +534,19 @@ export default function Dashboard() {
 
           <div className="h-28">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart 
+              <BarChart
                 data={[
-                  { name: 'Name',           precision: 94.1, recall: 91.8 },
-                  { name: 'Email ID',       precision: 96.5, recall: 94.2 },
-                  { name: 'Phone Number',   precision: 95.8, recall: 92.0 },
+                  { name: 'Name', precision: 94.1, recall: 91.8 },
+                  { name: 'Email ID', precision: 96.5, recall: 94.2 },
+                  { name: 'Phone Number', precision: 95.8, recall: 92.0 },
                   { name: 'Financial Data', precision: 93.4, recall: 89.5 },
-                  { name: 'Government ID',  precision: 89.2, recall: 88.5 },
+                  { name: 'Government ID', precision: 89.2, recall: 88.5 },
                 ]}
                 margin={{ top: 0, right: 0, left: -25, bottom: 0 }}
               >
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
                 <YAxis domain={[80, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#64748b' }} />
-                <Tooltip 
+                <Tooltip
                   contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '11px' }}
                 />
                 <Bar dataKey="precision" name="Precision %" fill="#2563eb" radius={[3, 3, 0, 0]} />
@@ -550,7 +558,7 @@ export default function Dashboard() {
       </div>
 
       {/* Metadata Edit Modal */}
-      <MetadataModal 
+      <MetadataModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         item={selectedField}

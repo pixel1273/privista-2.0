@@ -106,9 +106,9 @@ def evaluate_detector_on_testset(csv_path: str) -> dict:
         metrics = per_class_metrics.get(c, {"precision": 0.0, "recall": 0.0, "f1_score": 0.0})
         categories.append({
             "name": c,
-            "precision": round(metrics.get("precision", 0.0) * 100, 1),
-            "recall": round(metrics.get("recall", 0.0) * 100, 1),
-            "f1": round(metrics.get("f1_score", 0.0) * 100, 1),
+            "precision": float(round(metrics.get("precision", 0.0) * 100, 1)),
+            "recall": float(round(metrics.get("recall", 0.0) * 100, 1)),
+            "f1": float(round(metrics.get("f1_score", 0.0) * 100, 1)),
         })
 
     return {
@@ -128,4 +128,4 @@ def evaluate_detector_on_testset(csv_path: str) -> dict:
             "false_negative": total_fn,
             "true_negative": total_tn,
         },
-    }
+    }

@@ -21,7 +21,6 @@ export default function DetectionRules() {
     category: 'Government ID',
     pattern: '',
     confidenceThreshold: 90,
-    complianceRef: 'DPDP Act 2023'
   });
 
   useEffect(() => {
@@ -103,7 +102,6 @@ export default function DetectionRules() {
         category: 'Government ID',
         pattern: '',
         confidenceThreshold: 90,
-        complianceRef: 'DPDP Act 2023'
       });
     } catch (err) {
       alert('Failed to create rule: ' + (err.response?.data?.detail ?? err.message));

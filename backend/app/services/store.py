@@ -149,6 +149,36 @@ inventory = {
         "confidence": 0.0,
         "missing_attributes": ["purpose", "retention"],
     },
+    "inv-011": {
+        "id": "inv-011",
+        "field": "created_at",
+        "class": "Non-PII",
+        "source": "analytics.events.created_at",
+        "purpose": "Event timestamp logging",
+        "retention": "30 Days",
+        "sensitivity": "None",
+        "encryption": "N/A",
+        "department": "Engineering",
+        "status": "Non-PII",
+        "pii_type": "NONE",
+        "confidence": 0.0,
+        "missing_attributes": [],
+    },
+    "inv-012": {
+        "id": "inv-012",
+        "field": "favorite_color",
+        "class": "Non-PII",
+        "source": "analytics.preferences.favorite_color",
+        "purpose": "UI Theme Customization",
+        "retention": "Indefinite",
+        "sensitivity": "None",
+        "encryption": "N/A",
+        "department": "Product",
+        "status": "Non-PII",
+        "pii_type": "NONE",
+        "confidence": 0.0,
+        "missing_attributes": [],
+    },
 }
 
 evidence_gaps = {
@@ -159,7 +189,7 @@ evidence_gaps = {
         "class": "Financial Data",
         "severity": "High",
         "recommendation": "Assign processing purpose and retention for payout accounts.",
-        "lawViolation": "Missing purpose and retention",
+        "gapReason": "Missing purpose and retention",
         "missingAttributes": ["purpose", "retention"],
     },
     "gap-002": {
@@ -169,7 +199,7 @@ evidence_gaps = {
         "class": "Name",
         "severity": "High",
         "recommendation": "Assign processing purpose and retention for applicant names.",
-        "lawViolation": "Missing purpose and retention",
+        "gapReason": "Missing purpose and retention",
         "missingAttributes": ["purpose", "retention"],
     },
     "gap-003": {
@@ -179,7 +209,7 @@ evidence_gaps = {
         "class": "Financial Data",
         "severity": "Critical",
         "recommendation": "Assign purpose, retention, and encryption for debit card numbers.",
-        "lawViolation": "Missing purpose, retention, encryption",
+        "gapReason": "Missing purpose, retention, encryption",
         "missingAttributes": ["purpose", "retention", "encryption"],
     },
     "gap-004": {
@@ -189,7 +219,7 @@ evidence_gaps = {
         "class": "Government ID",
         "severity": "Critical",
         "recommendation": "Assign purpose, retention, and owner for legacy Aadhaar records.",
-        "lawViolation": "Missing purpose, retention, owner",
+        "gapReason": "Missing purpose, retention, department",
         "missingAttributes": ["purpose", "retention", "department"],
     },
 }
@@ -285,7 +315,49 @@ reports = {
         "score": "6 rules active",
         "status": "Ready",
     },
+    "evidence_manifest": {
+        "id": "evidence_manifest",
+        "title": "Personal Data Technical Evidence & Gap Manifest",
+        "framework": "Technical Privacy Evidence (PS-019)",
+        "summary": "Consolidated technical evidence documenting discovered personal data fields, purpose/retention metadata coverage, and identified evidence gaps.",
+        "generatedDate": "2026-10-20",
+        "score": "91% documented",
+        "status": "Ready",
+    },
 }
 
 scan_jobs = {}
 uploads = {}
+
+import os
+import json
+
+DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
+STATE_FILE = os.path.join(DATA_DIR, "store_state.json")
+
+def save_store():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        payload = {
+            "inventory": inventory,
+            "evidence_gaps": evidence_gaps,
+        }
+        with open(STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+    except Exception as e:
+        print(f"Warning: Failed to save store state: {e}")
+
+def load_store():
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data.get("inventory"), dict):
+                    inventory.update(data["inventory"])
+                if isinstance(data.get("evidence_gaps"), dict):
+                    evidence_gaps.update(data["evidence_gaps"])
+        except Exception as e:
+            print(f"Warning: Failed to load store state: {e}")
+
+# Initial load of saved state
+load_store()
