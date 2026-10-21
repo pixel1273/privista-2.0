@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import {
@@ -62,7 +62,7 @@ export default function NewScan() {
   const [connStatus, setConnStatus] = useState(null); // null | 'success' | 'error'
 
   // Scan config state
-  const [checklist, setChecklist] = useState({ purpose: true, retention: true, department: true, encryption: false });
+  const [checklist, setChecklist] = useState({ purpose: true, retention: true, department: true });
 
   // Scanner execution state
   const [isScanning, setIsScanning] = useState(false);
@@ -431,7 +431,6 @@ export default function NewScan() {
                     { key: 'purpose',    label: 'Declared Purpose' },
                     { key: 'retention',  label: 'Retention Schedule' },
                     { key: 'department', label: 'Department / Custodian' },
-                    { key: 'encryption', label: 'Safeguard / Encryption' },
                   ].map((attr) => (
                     <label
                       key={attr.key}
