@@ -1,21 +1,141 @@
+# app/services/report_service.py
+"""
+Report catalog and JSON / PDF generation. All figures are computed from the live
+evidence store; nothing is hard-coded.
+"""
 import io
 from datetime import datetime
-from reportlab.lib.pagesizes import letter
-from reportlab.lib import colors
-from reportlab.lib.units import inch
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether, HRFlowable
-)
-from reportlab.pdfgen import canvas
-from app.services import store
+from typing import Any, Dict, List, Optional
+from xml.sax.saxutils import escape
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.pdfgen import canvas
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from app.core.config import CHECKLIST_ATTRIBUTES, DATA_CLASSES
+from app.services import store
+from app.services.detector import list_rules
+
+DISCLAIMER = (
+    "This report contains technical discovery evidence only. It does not determine lawful basis, "
+    "legal compliance, or data flows between systems. Every finding is a candidate that requires "
+    "review by an accountable human (e.g. privacy / compliance officer)."
+)
+
+SCOPE = {
+    "technical_evidence": [
+        "Which columns matched which detection rule, with match ratio and confidence",
+        "Masked sample values supporting each detection",
+        "Whether purpose / retention / owner metadata is declared for each field",
+        "Missing checklist attributes (evidence gaps)",
+        "Detector precision / recall on a labelled test set",
+    ],
+    "requires_human_interpretation": [
+        "Whether a field is legally 'personal data' in context",
+        "Lawful basis for processing",
+        "Whether declared purposes and retention periods are adequate or lawful",
+        "Data flows / sharing between systems (not inferred by this tool)",
+        "Any compliance or remediation decision",
+    ],
+}
+
+CATALOG = [
+    {"id": "evidence_manifest", "title": "Final Technical Evidence Report",
+     "summary": "Complete technical report: inventory, metadata mapping, evidence gaps, detection rules, evaluation metrics and review sign-off."},
+    {"id": "rep-001", "title": "Evidence Inventory Summary",
+     "summary": "All scanned fields with detection evidence and linked purpose / retention / owner metadata."},
+    {"id": "rep-002", "title": "Evidence Gap Register",
+     "summary": "Personal-data fields missing one or more required checklist attributes."},
+    {"id": "rep-003", "title": "Detection Rules Configuration",
+     "summary": "Snapshot of configured detection rules, thresholds and enabled state."},
+    {"id": "rep-004", "title": "Detector Evaluation Report",
+     "summary": "Per-class precision, recall and F1 on the manually labelled test set."},
+]
+
+
+def _score(report_id: str, st: Dict[str, Any], gaps: int, rules: List[Dict[str, Any]], ev: Optional[Dict[str, Any]]) -> str:
+    if report_id in ("evidence_manifest", "rep-001"):
+        return f"{st['coverage_pct']}% of {st['pii_fields']} PII fields documented"
+    if report_id == "rep-002":
+        return f"{gaps} gap(s) open"
+    if report_id == "rep-003":
+        return f"{sum(1 for r in rules if r['enabled'])} of {len(rules)} rules active"
+    if report_id == "rep-004":
+        return f"Micro F1 {ev['overall']['f1_score']}%" if ev else "Not run yet"
+    return ""
+
+
+def list_reports() -> List[Dict[str, Any]]:
+    from app.services.evaluation import cached_evaluation
+    st = store.stats()
+    gaps = len(store.list_gaps())
+    rules = list_rules()
+    ev = cached_evaluation()
+    last = store.scan_history[-1]["finished_at"][:10] if store.scan_history else datetime.now().strftime("%Y-%m-%d")
+    return [
+        {**c, "framework": "Technical Evidence (PS-019)", "generatedDate": last,
+         "score": _score(c["id"], st, gaps, rules, ev), "status": "Ready"}
+        for c in CATALOG
+    ]
+
+
+def get_report_data(report_id: str) -> Optional[Dict[str, Any]]:
+    entry = next((c for c in CATALOG if c["id"] == report_id), None)
+    if not entry:
+        return None
+    from app.services.evaluation import get_evaluation
+
+    st = store.stats()
+    items = list(store.inventory.values())
+    gaps = store.list_gaps()
+    rules = list_rules()
+    now = datetime.now()
+
+    report: Dict[str, Any] = {
+        **entry,
+        "framework": "Technical Evidence (PS-019)",
+        "status": "Evidence compiled for human review",
+        "generatedDate": now.strftime("%Y-%m-%d"),
+        "generatedTimestamp": now.astimezone().isoformat(timespec="seconds"),
+        "generator": "PriVista discovery engine",
+        "disclaimer": DISCLAIMER,
+        "scope": SCOPE,
+        "metrics": {
+            "totalSources": len(st["sources"]),
+            "fieldsScanned": st["total_fields"],
+            "discoveredPII": st["pii_fields"],
+            "metadataMatched": st["matched"],
+            "unresolvedGaps": st["gaps"],
+            "coverageScore": f"{st['coverage_pct']}%",
+            "activeRules": sum(1 for r in rules if r["enabled"]),
+        },
+        "categoryBreakdown": {c: st["by_class"].get(c, 0) for c in DATA_CLASSES},
+        "sources": [{"source": s, "type": t} for s, t in sorted(st["sources"].items())],
+        "checklist": CHECKLIST_ATTRIBUTES,
+    }
+    full = report_id == "evidence_manifest"
+    if full or report_id == "rep-001":
+        report["inventory"] = items
+    if full or report_id == "rep-002":
+        report["evidenceGaps"] = gaps
+    if full or report_id == "rep-003":
+        report["rules"] = rules
+    if full or report_id == "rep-004":
+        ev = get_evaluation()
+        report["evaluation"] = {k: ev[k] for k in ("dataset", "samples", "overall", "macro", "categories", "confusion_matrix", "column_level", "evaluated_at")}
+    if full:
+        report["scanHistory"] = store.scan_history[-20:]
+    report["score"] = _score(report_id, st, len(gaps), rules, report.get("evaluation"))
+    return report
+
+
+# ─── PDF ───────────────────────────────────────────────────────────────────────
 
 class NumberedCanvas(canvas.Canvas):
-    """
-    Two-pass canvas to dynamically compute and display total page count: 'Page X of Y'
-    along with header and footer rules.
-    """
+    """Two-pass canvas for 'Page X of Y' plus header/footer."""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._saved_page_states = []
@@ -25,485 +145,182 @@ class NumberedCanvas(canvas.Canvas):
         self._startPage()
 
     def save(self):
-        num_pages = len(self._saved_page_states)
+        n = len(self._saved_page_states)
         for state in self._saved_page_states:
             self.__dict__.update(state)
-            self.draw_page_decorations(num_pages)
+            self._decorate(n)
             super().showPage()
         super().save()
 
-    def draw_page_decorations(self, page_count):
+    def _decorate(self, page_count):
+        w, h = letter
         self.saveState()
         self.setFont("Helvetica", 8)
         self.setFillColor(colors.HexColor("#64748B"))
-
-        # Header (pages > 1)
-        if self._pageNumber > 1:
-            self.drawString(36, 11 * 72 - 28, "PriVista — Personal Data Technical Evidence Manifest")
-            self.drawRightString(8.5 * 72 - 36, 11 * 72 - 28, "CONFIDENTIAL / HUMAN REVIEW ONLY")
-            self.setStrokeColor(colors.HexColor("#E2E8F0"))
-            self.setLineWidth(0.5)
-            self.line(36, 11 * 72 - 32, 8.5 * 72 - 36, 11 * 72 - 32)
-
-        # Footer (all pages)
         self.setStrokeColor(colors.HexColor("#E2E8F0"))
         self.setLineWidth(0.5)
-        self.line(36, 36, 8.5 * 72 - 36, 36)
-
-        footer_text = "PriVista Privacy Intelligence Engine • Technical Audit Manifest"
-        self.drawString(36, 24, footer_text)
-        page_str = f"Page {self._pageNumber} of {page_count}"
-        self.drawRightString(8.5 * 72 - 36, 24, page_str)
-
+        if self._pageNumber > 1:
+            self.drawString(36, h - 28, "PriVista - Technical Privacy Evidence")
+            self.drawRightString(w - 36, h - 28, "TECHNICAL EVIDENCE - FOR HUMAN REVIEW")
+            self.line(36, h - 32, w - 36, h - 32)
+        self.line(36, 36, w - 36, 36)
+        self.drawString(36, 24, "Not a legal compliance determination")
+        self.drawRightString(w - 36, 24, f"Page {self._pageNumber} of {page_count}")
         self.restoreState()
 
 
-def get_report_data(report_id: str) -> dict:
-    """
-    Fetches and prepares structured data for the given report ID.
-    Handles 'evidence_manifest' as well as catalog reports like 'rep-001', 'rep-002', etc.
-    """
-    inventory_items = list(store.inventory.values())
-    gaps_items = list(store.evidence_gaps.values())
-    rules_items = list(store.rules.values())
-
-    matched_count = sum(1 for item in inventory_items if item.get("status") == "Matched")
-    gap_count = len(gaps_items)
-    total_fields = len(inventory_items)
-    coverage_score = f"{round((matched_count / total_fields) * 100 if total_fields else 0)}%"
-
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S UTC")
-    date_str = datetime.now().strftime("%Y-%m-%d")
-
-    # Distinct data sources
-    sources = set()
-    for item in inventory_items:
-        src = item.get("source", "").split(".")[0]
-        if src:
-            sources.add(src)
-
-    # Category breakdown
-    category_counts = {}
-    for item in inventory_items:
-        cat = item.get("class", "Unclassified")
-        category_counts[cat] = category_counts.get(cat, 0) + 1
-
-    if report_id == "evidence_manifest":
-        return {
-            "id": "evidence_manifest",
-            "title": "Personal Data Technical Evidence & Gap Manifest",
-            "framework": "Technical Privacy Evidence Inventory (PS-019)",
-            "organization": "Enterprise Data Environment",
-            "auditor": "PriVista Automated Privacy Engine v2.4",
-            "status": "Evidence Compiled for Human Review",
-            "generatedDate": date_str,
-            "generatedTimestamp": now_str,
-            "disclaimer": (
-                "Technical discovery evidence only. Does not constitute automated legal compliance determination "
-                "or lawful basis inference. All discovered records require fiduciary and compliance officer review."
-            ),
-            "summary": "Consolidated technical evidence documenting discovered personal data fields, purpose/retention metadata coverage, and identified evidence gaps.",
-            "metrics": {
-                "totalSources": max(len(sources), 1),
-                "discoveredPII": total_fields,
-                "metadataMatched": matched_count,
-                "unresolvedGaps": gap_count,
-                "coverageScore": coverage_score,
-                "activeRules": sum(1 for r in rules_items if r.get("enabled")),
-            },
-            "categoryBreakdown": category_counts,
-            "inventory": inventory_items,
-            "evidenceGaps": gaps_items,
-        }
-
-    # Check store.reports
-    base_report = store.reports.get(report_id)
-    if not base_report:
-        return None
-
-    # Enrich report with related inventory/gaps based on report id
-    report = dict(base_report)
-    report["generatedTimestamp"] = now_str
-    report["auditor"] = "PriVista Automated Privacy Engine v2.4"
-    report["organization"] = "Enterprise Data Environment"
-    report["disclaimer"] = "Technical discovery evidence only. For audit and internal privacy management review."
-    report["metrics"] = {
-        "totalSources": max(len(sources), 1),
-        "discoveredPII": total_fields,
-        "metadataMatched": matched_count,
-        "unresolvedGaps": gap_count,
-        "coverageScore": coverage_score,
-        "activeRules": sum(1 for r in rules_items if r.get("enabled")),
-    }
-    report["categoryBreakdown"] = category_counts
-
-    if report_id == "rep-001":
-        report["inventory"] = inventory_items
-    elif report_id == "rep-002":
-        report["evidenceGaps"] = gaps_items
-    elif report_id == "rep-003":
-        report["rules"] = rules_items
-    else:
-        report["inventory"] = inventory_items
-        report["evidenceGaps"] = gaps_items
-
-    return report
+def _txt(v: Any, default: str = "-") -> str:
+    if v is None or v == "" or v == []:
+        return default
+    if isinstance(v, list):
+        v = ", ".join(str(x) for x in v)
+    return escape(str(v))
 
 
-def generate_pdf_report(report_data: dict) -> bytes:
-    """
-    Builds a PDF report document in-memory using ReportLab.
-    """
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer,
-        pagesize=letter,
-        leftMargin=36,
-        rightMargin=36,
-        topMargin=44,
-        bottomMargin=44,
-    )
+def generate_pdf_report(report: Dict[str, Any]) -> bytes:
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=36, rightMargin=36, topMargin=44, bottomMargin=44,
+                            title=report.get("title", "PriVista Report"))
+    ss = getSampleStyleSheet()
+    title = ParagraphStyle("t", parent=ss["Normal"], fontName="Helvetica-Bold", fontSize=18, leading=22, textColor=colors.HexColor("#0F172A"))
+    sub = ParagraphStyle("s", parent=ss["Normal"], fontSize=9, leading=13, textColor=colors.HexColor("#64748B"))
+    h1 = ParagraphStyle("h1", parent=ss["Normal"], fontName="Helvetica-Bold", fontSize=12, leading=15, spaceBefore=14, spaceAfter=6, textColor=colors.HexColor("#1E293B"))
+    body = ParagraphStyle("b", parent=ss["Normal"], fontSize=8.5, leading=12, textColor=colors.HexColor("#334155"))
+    note = ParagraphStyle("n", parent=body, fontName="Helvetica-Oblique", fontSize=8, leading=11)
+    cell = ParagraphStyle("c", parent=ss["Normal"], fontSize=7.5, leading=9.5, textColor=colors.HexColor("#1E293B"))
+    cellb = ParagraphStyle("cb", parent=cell, fontName="Helvetica-Bold")
+    head = ParagraphStyle("hd", parent=cell, fontName="Helvetica-Bold", textColor=colors.white)
 
-    styles = getSampleStyleSheet()
-
-    # Custom typography
-    title_style = ParagraphStyle(
-        "ReportTitle",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=18,
-        leading=22,
-        textColor=colors.HexColor("#0F172A"),
-    )
-    subtitle_style = ParagraphStyle(
-        "ReportSubtitle",
-        parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=9,
-        leading=13,
-        textColor=colors.HexColor("#64748B"),
-    )
-    badge_style = ParagraphStyle(
-        "BadgeText",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=8,
-        leading=10,
-        textColor=colors.HexColor("#1D4ED8"),
-    )
-    section_h1 = ParagraphStyle(
-        "SectionH1",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=12,
-        leading=15,
-        textColor=colors.HexColor("#1E293B"),
-        spaceBefore=14,
-        spaceAfter=6,
-    )
-    body_style = ParagraphStyle(
-        "BodyDark",
-        parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=8.5,
-        leading=12,
-        textColor=colors.HexColor("#334155"),
-    )
-    disclaimer_style = ParagraphStyle(
-        "DisclaimerText",
-        parent=styles["Normal"],
-        fontName="Helvetica-Oblique",
-        fontSize=8,
-        leading=11,
-        textColor=colors.HexColor("#475569"),
-    )
-    table_cell = ParagraphStyle(
-        "TableCell",
-        parent=styles["Normal"],
-        fontName="Helvetica",
-        fontSize=7.5,
-        leading=9.5,
-        textColor=colors.HexColor("#1E293B"),
-    )
-    table_cell_bold = ParagraphStyle(
-        "TableCellBold",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=7.5,
-        leading=9.5,
-        textColor=colors.HexColor("#0F172A"),
-    )
-    table_header = ParagraphStyle(
-        "TableHeader",
-        parent=styles["Normal"],
-        fontName="Helvetica-Bold",
-        fontSize=7.5,
-        leading=10,
-        textColor=colors.white,
-    )
-
-    story = []
-
-    # 1. Header Banner
-    brand_table_data = [
-        [
-            Paragraph("<b>PriVista</b> • Privacy Intelligence Platform", badge_style),
-            Paragraph(f"<b>STATUS:</b> {report_data.get('status', 'Ready')}", ParagraphStyle(
-                "StatusRight", parent=badge_style, alignment=2, textColor=colors.HexColor("#059669")
-            ))
+    def grid(rows, widths, header_bg="#1E293B"):
+        data = [[Paragraph(f"<b>{escape(h)}</b>", head) for h in rows[0]]] + [
+            [c if isinstance(c, Paragraph) else Paragraph(_txt(c), cell) for c in r] for r in rows[1:]
         ]
-    ]
-    brand_table = Table(brand_table_data, colWidths=[350, 190])
-    brand_table.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
-        ('TOPPADDING', (0, 0), (-1, -1), 0),
-        ('LEFTPADDING', (0, 0), (-1, -1), 0),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
-    ]))
-    story.append(brand_table)
-    story.append(Spacer(1, 4))
+        t = Table(data, colWidths=widths, repeatRows=1)
+        style = [
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(header_bg)),
+            ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+            ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ]
+        for i in range(2, len(data), 2):
+            style.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#F8FAFC")))
+        t.setStyle(TableStyle(style))
+        return t
 
-    # Title
-    story.append(Paragraph(report_data.get("title", "Privacy Evidence Report"), title_style))
-    story.append(Spacer(1, 2))
+    story: List[Any] = []
+    section = [0]
+
+    def heading(text):
+        section[0] += 1
+        story.append(Paragraph(f"{section[0]}. {escape(text)}", h1))
+
+    story.append(Paragraph(_txt(report.get("title")), title))
     story.append(Paragraph(
-        f"Framework: <b>{report_data.get('framework', 'Technical Evidence')}</b> • Issued: <b>{report_data.get('generatedDate', '')}</b> • Org: <b>{report_data.get('organization', 'Enterprise Data Environment')}</b>",
-        subtitle_style
-    ))
+        f"{_txt(report.get('framework'))} &bull; Generated {_txt(report.get('generatedTimestamp'))} &bull; Status: {_txt(report.get('status'))}", sub))
     story.append(Spacer(1, 10))
 
-    # 2. Disclaimer Callout Box
-    disclaimer_text = report_data.get(
-        "disclaimer",
-        "Technical discovery evidence only. Does not constitute automated legal compliance determination or lawful basis inference."
-    )
-    callout_content = [
-        [Paragraph(f"<b>LEGAL & COMPLIANCE NOTICE:</b> {disclaimer_text}", disclaimer_style)]
-    ]
-    callout_table = Table(callout_content, colWidths=[540])
-    callout_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-        ('LINEBEFORE', (0, 0), (0, -1), 3.0, colors.HexColor("#2563EB")),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+    box = Table([[Paragraph(f"<b>NOTICE - TECHNICAL EVIDENCE ONLY:</b> {_txt(report.get('disclaimer'))}", note)]], colWidths=[540])
+    box.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+        ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("LINEBEFORE", (0, 0), (0, -1), 3, colors.HexColor("#2563EB")),
+        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6), ("LEFTPADDING", (0, 0), (-1, -1), 10),
     ]))
-    story.append(callout_table)
-    story.append(Spacer(1, 12))
+    story += [box, Spacer(1, 12)]
 
-    # 3. Executive Metrics
-    metrics = report_data.get("metrics", {})
-    metrics_data = [
-        [
-            Paragraph("<b>DISCOVERED FIELDS</b>", subtitle_style),
-            Paragraph("<b>METADATA MATCHED</b>", subtitle_style),
-            Paragraph("<b>UNRESOLVED GAPS</b>", subtitle_style),
-            Paragraph("<b>COVERAGE SCORE</b>", subtitle_style),
-        ],
-        [
-            Paragraph(f"<font size=14 color='#1e3a8a'><b>{metrics.get('discoveredPII', 0)}</b></font>", body_style),
-            Paragraph(f"<font size=14 color='#16a34a'><b>{metrics.get('metadataMatched', 0)}</b></font>", body_style),
-            Paragraph(f"<font size=14 color='#dc2626'><b>{metrics.get('unresolvedGaps', 0)}</b></font>", body_style),
-            Paragraph(f"<font size=14 color='#2563eb'><b>{metrics.get('coverageScore', 'N/A')}</b></font>", body_style),
-        ]
-    ]
-    metrics_table = Table(metrics_data, colWidths=[135, 135, 135, 135])
-    metrics_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#F1F5F9")),
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-        ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('TOPPADDING', (0, 0), (-1, 0), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 2),
-        ('TOPPADDING', (0, 1), (-1, 1), 2),
-        ('BOTTOMPADDING', (0, 1), (-1, 1), 6),
-    ]))
-    story.append(metrics_table)
-    story.append(Spacer(1, 12))
+    m = report.get("metrics", {})
+    kpis = [("FIELDS SCANNED", m.get("fieldsScanned", 0), "#334155"), ("PII CANDIDATES", m.get("discoveredPII", 0), "#1e3a8a"),
+            ("METADATA LINKED", m.get("metadataMatched", 0), "#16a34a"), ("EVIDENCE GAPS", m.get("unresolvedGaps", 0), "#dc2626"),
+            ("COVERAGE", m.get("coverageScore", "0%"), "#2563eb")]
+    kt = Table([[Paragraph(f"<b>{k}</b>", sub) for k, _, _ in kpis],
+                [Paragraph(f"<font size=14 color='{c}'><b>{_txt(v, '0')}</b></font>", body) for _, v, c in kpis]], colWidths=[108] * 5)
+    kt.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1F5F9")), ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+                            ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")), ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
+    story.append(kt)
 
-    # 4. Discovered Inventory Findings Table
-    inventory = report_data.get("inventory")
-    if inventory:
-        story.append(Paragraph("1. Discovered Personal Data Inventory", section_h1))
+    scope = report.get("scope")
+    if scope:
+        heading("Technical Evidence vs. Human / Legal Interpretation")
+        n = max(len(scope["technical_evidence"]), len(scope["requires_human_interpretation"]))
+        rows = [["Provided by this tool (technical evidence)", "Out of scope - requires human / legal interpretation"]]
+        for i in range(n):
+            rows.append([scope["technical_evidence"][i] if i < len(scope["technical_evidence"]) else "",
+                         scope["requires_human_interpretation"][i] if i < len(scope["requires_human_interpretation"]) else ""])
+        story.append(grid(rows, [270, 270]))
+
+    if report.get("sources"):
+        heading("Scanned Sources")
+        story.append(grid([["Source", "Type"]] + [[s["source"], s["type"].upper()] for s in report["sources"]], [400, 140]))
+
+    inv = report.get("inventory")
+    if inv is not None:
+        pii = [i for i in inv if i.get("status") != "Non-PII"]
+        heading("Personal-Data Inventory and Metadata Mapping")
+        story.append(Paragraph(f"{len(pii)} candidate personal-data field(s); {len(inv) - len(pii)} scanned field(s) not flagged or rejected as Non-PII.", body))
+        story.append(Spacer(1, 6))
+        rows = [["Source.Field", "Class / Rule", "Evidence", "Purpose", "Retention", "Owner", "Status"]]
+        for i in pii:
+            colour = "#16a34a" if i.get("status") == "Matched" else "#dc2626"
+            evidence = f"{int((i.get('match_ratio') or 0) * 100)}% of {i.get('samples_scanned') or 0} samples, conf {i.get('confidence') or 0}"
+            rows.append([Paragraph(f"<b>{_txt(i.get('source'))}.{_txt(i.get('field'))}</b>", cellb),
+                         f"{i.get('class')} / {i.get('rule_name') or '-'}", evidence,
+                         i.get("purpose"), i.get("retention"), i.get("owner"),
+                         Paragraph(f"<font color='{colour}'><b>{_txt(i.get('status'))}</b></font>", cell)])
+        story.append(grid(rows, [110, 85, 85, 80, 65, 60, 55]))
+
+    gaps = report.get("evidenceGaps")
+    if gaps is not None:
+        heading("Missing-Metadata / Evidence Gap Register")
+        if not gaps:
+            story.append(Paragraph("No evidence gaps: every candidate field has all required checklist attributes.", body))
+        else:
+            rows = [["Source.Field", "Class", "Severity", "Missing", "Suggested next step"]]
+            for g in gaps:
+                colour = {"Critical": "#dc2626", "High": "#ea580c"}.get(g.get("severity"), "#64748b")
+                rows.append([Paragraph(f"<b>{_txt(g.get('source'))}.{_txt(g.get('field'))}</b>", cellb), g.get("class"),
+                             Paragraph(f"<font color='{colour}'><b>{_txt(g.get('severity'))}</b></font>", cell),
+                             g.get("missingAttributes"), g.get("recommendation")])
+            story.append(grid(rows, [120, 70, 50, 80, 220], "#0F172A"))
+
+    if report.get("checklist"):
+        heading("Evidence Checklist")
+        story.append(grid([["Attribute", "Description", "Required by default"]] +
+                          [[a["label"], a.get("description", ""), "Yes" if a.get("required") else "No"] for a in report["checklist"]], [120, 320, 100]))
+
+    rules = report.get("rules")
+    if rules is not None:
+        heading("Detection Rules Configuration")
+        story.append(grid([["Rule", "Entity", "Class", "Method", "Min conf.", "Enabled"]] +
+                          [[r["name"], r["identifier"], r["category"], r["algorithm"], f"{r['confidenceThreshold']}%", "Yes" if r["enabled"] else "No"] for r in rules],
+                          [100, 85, 80, 165, 55, 55]))
+
+    ev = report.get("evaluation")
+    if ev:
+        heading("Detector Evaluation (Per-Class Precision / Recall)")
+        o = ev["overall"]
         story.append(Paragraph(
-            "Catalog of personal data elements identified across databases and storage systems with linked governance metadata.",
-            body_style
-        ))
+            f"Dataset: {_txt(ev['dataset'])} ({ev['samples']} manually labelled samples). Micro precision {o['precision']}%, "
+            f"recall {o['recall']}%, F1 {o['f1_score']}%; accuracy {o['accuracy']}%.", body))
         story.append(Spacer(1, 6))
+        story.append(grid([["Class", "Precision", "Recall", "F1", "Support", "TP", "FP", "FN"]] +
+                          [[c["name"], f"{c['precision']}%", f"{c['recall']}%", f"{c['f1']}%", c["support"], c["tp"], c["fp"], c["fn"]] for c in ev["categories"]],
+                          [110, 70, 70, 60, 60, 55, 55, 60]))
+        col = ev.get("column_level")
+        if col:
+            story.append(Spacer(1, 8))
+            story.append(Paragraph(f"Column-level check ({_txt(col['dataset'])}): {col['accuracy']}% of columns classified correctly.", body))
 
-        inv_rows = [
-            [
-                Paragraph("<b>Field Name</b>", table_header),
-                Paragraph("<b>Data Class</b>", table_header),
-                Paragraph("<b>Source Location</b>", table_header),
-                Paragraph("<b>Purpose</b>", table_header),
-                Paragraph("<b>Retention</b>", table_header),
-                Paragraph("<b>Status</b>", table_header),
-            ]
-        ]
-
-        for idx, item in enumerate(inventory):
-            status = item.get("status", "Unknown")
-            status_color = "#16a34a" if status == "Matched" else "#dc2626"
-            status_html = f"<font color='{status_color}'><b>{status}</b></font>"
-
-            inv_rows.append([
-                Paragraph(f"<b>{item.get('field', '')}</b>", table_cell_bold),
-                Paragraph(item.get("class", ""), table_cell),
-                Paragraph(item.get("source", ""), table_cell),
-                Paragraph(item.get("purpose", "Unspecified"), table_cell),
-                Paragraph(item.get("retention", "Undefined"), table_cell),
-                Paragraph(status_html, table_cell),
-            ])
-
-        inv_table = Table(inv_rows, colWidths=[95, 80, 140, 105, 65, 55])
-        inv_style = [
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor("#1E293B")),
-            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-            ('LEFTPADDING', (0, 0), (-1, -1), 4),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ]
-        # Alternate row backgrounds
-        for r_idx in range(1, len(inv_rows)):
-            if r_idx % 2 == 0:
-                inv_style.append(('BACKGROUND', (0, r_idx), (-1, r_idx), colors.HexColor("#F8FAFC")))
-
-        inv_table.setStyle(TableStyle(inv_style))
-        story.append(inv_table)
-        story.append(Spacer(1, 14))
-
-    # 5. Evidence Gaps Register Table
-    evidence_gaps = report_data.get("evidenceGaps")
-    if evidence_gaps:
-        story.append(Paragraph("2. Evidence Gaps Register (Action Required)", section_h1))
-        story.append(Paragraph(
-            "Discovered personal data attributes lacking validated lawful purpose, retention schedules, or owner assignment.",
-            body_style
-        ))
-        story.append(Spacer(1, 6))
-
-        gap_rows = [
-            [
-                Paragraph("<b>Field</b>", table_header),
-                Paragraph("<b>Data Source</b>", table_header),
-                Paragraph("<b>Severity</b>", table_header),
-                Paragraph("<b>Missing Metadata</b>", table_header),
-                Paragraph("<b>Recommended Action</b>", table_header),
-            ]
-        ]
-
-        for gap in evidence_gaps:
-            sev = gap.get("severity", "Medium")
-            sev_color = "#dc2626" if sev == "High" else ("#ea580c" if sev == "Medium" else "#64748b")
-            sev_html = f"<font color='{sev_color}'><b>{sev}</b></font>"
-
-            missing = gap.get("missingAttributes") or gap.get("missing_attributes") or []
-            if isinstance(missing, list):
-                missing_str = ", ".join(missing) if missing else (gap.get("gapReason") or "Unspecified")
-            else:
-                missing_str = str(missing)
-
-            gap_rows.append([
-                Paragraph(f"<b>{gap.get('field', '')}</b>", table_cell_bold),
-                Paragraph(gap.get("source", ""), table_cell),
-                Paragraph(sev_html, table_cell),
-                Paragraph(missing_str, table_cell),
-                Paragraph(gap.get("recommendation", "Assign purpose & retention."), table_cell),
-            ])
-
-        gap_table = Table(gap_rows, colWidths=[100, 130, 50, 110, 150])
-        gap_style = [
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-            ('LEFTPADDING', (0, 0), (-1, -1), 4),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-        ]
-        for r_idx in range(1, len(gap_rows)):
-            if r_idx % 2 == 0:
-                gap_style.append(('BACKGROUND', (0, r_idx), (-1, r_idx), colors.HexColor("#FEF2F2" if r_idx % 4 == 0 else "#FFFFFF")))
-
-        gap_table.setStyle(TableStyle(gap_style))
-        story.append(gap_table)
-        story.append(Spacer(1, 14))
-
-    # 6. Rules Configuration (if rep-003)
-    rules = report_data.get("rules")
-    if rules:
-        story.append(Paragraph("3. Active Detection Rules Configuration", section_h1))
-        story.append(Spacer(1, 6))
-        rule_rows = [
-            [
-                Paragraph("<b>Rule Name</b>", table_header),
-                Paragraph("<b>Identifier</b>", table_header),
-                Paragraph("<b>Category</b>", table_header),
-                Paragraph("<b>Algorithm / NER</b>", table_header),
-                Paragraph("<b>Confidence Threshold</b>", table_header),
-            ]
-        ]
-        for r in rules:
-            rule_rows.append([
-                Paragraph(f"<b>{r.get('name', '')}</b>", table_cell_bold),
-                Paragraph(r.get("identifier", ""), table_cell),
-                Paragraph(r.get("category", ""), table_cell),
-                Paragraph(r.get("algorithm", ""), table_cell),
-                Paragraph(f"{r.get('confidenceThreshold', 80)}%", table_cell),
-            ])
-        rules_table = Table(rule_rows, colWidths=[120, 90, 90, 160, 80])
-        rules_table.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor("#1E293B")),
-            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('TOPPADDING', (0, 0), (-1, -1), 4),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ]))
-        story.append(rules_table)
-        story.append(Spacer(1, 14))
-
-    # 7. Verification & Sign-Off Section
-    sign_off_data = [
-        [
-            Paragraph("<b>Evidence Compiled By:</b>", table_cell),
-            Paragraph(report_data.get("auditor", "PriVista Automated Privacy Engine v2.4"), table_cell_bold),
-            Paragraph("<b>Human Reviewer Signature:</b>", table_cell),
-            Paragraph("____________________________", table_cell),
-        ],
-        [
-            Paragraph("<b>Verification Date:</b>", table_cell),
-            Paragraph(report_data.get("generatedDate", ""), table_cell),
-            Paragraph("<b>Compliance Decision:</b>", table_cell),
-            Paragraph("[  ] Approved   [  ] Remediation Req.", table_cell),
-        ]
-    ]
-    sign_off_table = Table(sign_off_data, colWidths=[110, 160, 130, 140])
-    sign_off_table.setStyle(TableStyle([
-        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
-        ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-        ('TOPPADDING', (0, 0), (-1, -1), 6),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('LEFTPADDING', (0, 0), (-1, -1), 6),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
-    ]))
-
-    story.append(KeepTogether([
-        Paragraph("3. Human Review & Verification Sign-Off", section_h1) if not rules else Paragraph("4. Human Review & Verification Sign-Off", section_h1),
-        Spacer(1, 4),
-        sign_off_table,
-    ]))
+    heading("Human Review Sign-Off")
+    so = Table([[Paragraph("<b>Evidence compiled by:</b>", cell), Paragraph(_txt(report.get("generator")), cellb),
+                 Paragraph("<b>Reviewer name / signature:</b>", cell), Paragraph("____________________________", cell)],
+                [Paragraph("<b>Generated:</b>", cell), Paragraph(_txt(report.get("generatedDate")), cell),
+                 Paragraph("<b>Review outcome (reviewer's own judgement):</b>", cell), Paragraph("____________________________", cell)]],
+               colWidths=[100, 150, 150, 140])
+    so.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")), ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
+                            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")), ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+    story.append(KeepTogether([so]))
 
     doc.build(story, canvasmaker=NumberedCanvas)
-    buffer.seek(0)
-    return buffer.getvalue()
+    return buf.getvalue()

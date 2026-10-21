@@ -69,7 +69,7 @@ Build a tool that:
 |---|-------------|--------------------------|
 | 1 | Support CSV and one SQL database | ✅ CSV upload + SQLite / PostgreSQL / MySQL scanning |
 | 2 | Identify 5 predefined data classes | ✅ Name, Email, Phone, Financial, Government ID |
-| 3 | Use a small manually labelled test set for evaluation | ✅ `labelled_test_set.csv` with 51 labelled samples |
+| 3 | Use a small manually labelled test set for evaluation | ✅ `labelled_test_set.csv` (60 values) + column-level `ground_truth.csv` |
 | 4 | Detect candidate personal-data fields using configurable rules | ✅ YAML-driven rules + Presidio NLP + custom regex |
 | 5 | Link discovered fields to purpose and retention metadata | ✅ Metadata Registry with automated lookups |
 | 6 | Flag missing purpose or retention information | ✅ Evidence Gap tracker with severity ratings |
@@ -81,7 +81,7 @@ Build a tool that:
 
 - ✅ **Personal-data discovery scanner** — scans CSV files and SQL databases
 - ✅ **Structured data inventory** — browsable, searchable evidence table
-- ✅ **Configurable evidence checklist** — `evidence_checklist.yaml` (purpose, retention, department)
+- ✅ **Configurable evidence checklist** — `evidence_checklist.yaml` (purpose, retention, owner), selectable per scan
 - ✅ **Purpose and retention metadata mapping** — automatic via Metadata Registry
 - ✅ **Per-class precision/recall evaluation** — built-in evaluation page
 - ✅ **Missing-metadata and evidence gap report** — dedicated Evidence Gaps view
@@ -136,7 +136,7 @@ The system **does not** make legal compliance decisions — it produces **techni
 graph TB
     subgraph Frontend ["🖥️ Frontend — React + Vite"]
         UI[React UI<br/>Dashboard / Scan / Inventory / Gaps / Rules / Evaluation / Reports]
-        API_Client[Axios API Client<br/>with Mock Fallback]
+        API_Client[Axios API Client]
         Charts[Recharts<br/>Visualization]
     end
 
@@ -188,7 +188,7 @@ graph TB
 ├─────────────────────────────────────────────────────┤
 │                  API LAYER                           │
 │   Axios HTTP Client ←──REST──→ FastAPI Router       │
-│   Mock Fallback Mode for Offline Development         │
+│   Error banners when the backend is unreachable      │
 ├─────────────────────────────────────────────────────┤
 │               SERVICE LAYER                          │
 │   Scanner → Detector → Registry → Evaluator         │
@@ -285,7 +285,7 @@ PriVista/
 │   │   └── evidence_checklist.yaml    # Required evidence attributes
 │   ├── data/
 │   │   ├── sample.db                  # Seeded SQLite database (20 customers, 15 payments)
-│   │   ├── labelled_test_set.csv      # 51 manually labelled test samples
+│   │   ├── labelled_test_set.csv      # 60 labelled test values (5 classes + Non-PII)
 │   │   ├── large_test_set.csv         # 100-row synthetic test CSV
 │   │   ├── ground_truth.csv           # Column-level ground truth labels
 │   │   └── uploads/                   # Uploaded CSV files (runtime)
@@ -304,7 +304,7 @@ PriVista/
         ├── App.jsx                    # Root component with routing
         ├── index.css                  # Global TailwindCSS imports
         ├── services/
-        │   └── api.js                 # Axios API client + mock fallbacks
+        │   └── api.js                 # Axios API client
         ├── components/
         │   ├── layout/
         │   │   ├── Sidebar.jsx        # Navigation sidebar
@@ -354,7 +354,7 @@ sequenceDiagram
 
     loop For Each Detected Field
         SC->>RG: lookup_metadata(source, field)
-        RG-->>SC: {purpose, retention, department}
+        RG-->>SC: {purpose, retention, owner, link}
         SC->>SC: Check evidence checklist
         SC->>SC: Determine status: Matched or Evidence Gap
     end
@@ -401,7 +401,7 @@ flowchart LR
     D --> G[Entity Score Aggregation]
     E --> G
     F --> G
-    G --> H{Best Score >= 0.50?}
+    G --> H{Share of values matching >= min_match_ratio?}
     H -->|Yes| I[Return PII Type +<br/>Data Class + Confidence]
     H -->|No| J[Return None<br/>Column is clean]
 ```
@@ -473,11 +473,11 @@ mindmap
 ```mermaid
 flowchart TD
     A[Detected PII Field] --> B{Lookup Metadata Registry}
-    B -->|Found| C[Retrieve purpose, retention, department]
-    B -->|Not Found| D[Set purpose=null, retention=null, department=null]
+    B -->|Found| C[Retrieve purpose, retention, owner]
+    B -->|Not Found| D[Set purpose=null, retention=null, owner=null]
     C --> E{Check Evidence Checklist}
     D --> E
-    E --> F{All required attributes present?<br/>purpose + retention + department}
+    E --> F{All required attributes present?<br/>attributes selected for this scan}
     F -->|Yes| G["✅ Status: Matched"]
     F -->|No| H["⚠️ Status: Evidence Gap"]
     H --> I[Record missing attributes]
@@ -493,27 +493,28 @@ Defined in `evidence_checklist.yaml`, every discovered PII field must have these
 |--------------------|-------------|
 | **purpose** | The declared business purpose for storing this data (e.g., "Identity Verification") |
 | **retention** | How long the data will be retained (e.g., "7 Years statutory") |
-| **department** | The owning department responsible for this data (e.g., "Compliance & Risk") |
+| **owner** | Team accountable for the field (e.g., "Compliance & Risk"). Optional by default |
+
+Each scan can select which attributes are required (New Scan, step 3). The selection is stored on every record, so later edits are re-checked against the same checklist.
 
 ### The Metadata Registry
 
-The registry (`registry.py`) maps known data sources to their declared metadata:
+`config/metadata_registry.yaml` holds declared metadata, matched by exact `(source, field)`:
 
+```yaml
+declarations:
+  - source: sample.customers        # SQL: <database>.<table>
+    field: full_name
+    purpose: Identity Verification (KYC)
+    retention: 7 Years after account closure
+    owner: Compliance & Risk
+  - source: large_test_set.csv      # CSV: file name
+    field: email
+    purpose: Account Notifications
+    retention: 2 Years
 ```
-kyc_prod.customers.full_name  →  Purpose: "Identity Verification (KYC)"
-                                  Retention: "7 Years statutory"
-                                  Department: "Compliance & Risk"
 
-crm.contacts.email             →  Purpose: "Account Notifications"
-                                  Retention: "2 Years"
-                                  Department: "Marketing"
-
-payments.cards.card_number      →  Purpose: "Billing Settlement"
-                                  Retention: "3 Years"
-                                  Department: "Finance"
-```
-
-Fields **not found** in the registry are automatically flagged as **Evidence Gaps**.
+The registry never infers metadata from field names. An undeclared field stays undeclared and becomes an **Evidence Gap**. Metadata a reviewer adds in the UI is saved to `data/declared_metadata.json` and layered on top. Each record shows how its metadata was linked (`Declared in metadata registry`, `Declared by reviewer`, or `No declaration found`).
 
 ---
 
@@ -525,7 +526,7 @@ The evaluation engine measures how well the detection pipeline classifies PII us
 
 ```mermaid
 flowchart LR
-    A["labelled_test_set.csv<br/>51 samples with true labels"] --> B[Detector runs<br/>analyze_column on each row]
+    A["labelled_test_set.csv<br/>60 samples with true labels"] --> B[Detector runs<br/>analyze_column on each row]
     B --> C[Predicted labels generated]
     A --> D[True labels extracted]
     C --> E["sklearn metrics<br/>precision_recall_fscore_support"]
@@ -542,59 +543,64 @@ flowchart LR
 | **Precision** | TP / (TP + FP) | What % of detected PII is actually PII? |
 | **Recall** | TP / (TP + FN) | What % of actual PII was detected? |
 | **F1-Score** | 2 × (P × R) / (P + R) | Harmonic mean of precision and recall |
-| **Confusion Matrix** | TP, FP, FN, TN | Detailed classification breakdown |
+| **PII vs Non-PII matrix** | TP, FP, FN, TN | Each sample counted once (60 total) |
+| **Class confusion matrix** | 6×6 | True class vs predicted class, including Non-PII |
+
+Micro and macro averages are reported over the 5 classes. Non-PII control rows are negatives. A second, column-level check scans `large_test_set.csv` with the same code path as the scanner and compares it to `ground_truth.csv`. Results are cached and recomputed whenever a rule changes (or via **Re-run Evaluation**).
+
+Current results with the default rules: micro precision 98.0%, recall 100%, F1 99.0%. The only error is `Amber Yellow` → Name (spaCy NER). Column-level accuracy is 7/7.
 
 ### Test Set Structure
-
-The `labelled_test_set.csv` contains **51 manually labelled samples** across all 5 classes:
 
 | Data Class | Sample Count | Example Values |
 |------------|-------------|----------------|
 | Name | 10 | "Aarav Sharma", "Priya Patel" |
-| Email ID | 10 | "aarav.sharma@example.com" |
-| Phone Number | 10 | "+919876543210" |
-| Financial Data | 10 | "4111111111111111", "10092837461" |
-| Government ID | 11 | "3412 8921 5432", "ABCDE1234F" |
+| Email ID | 10 | "pfranklin@example.org" |
+| Phone Number | 10 | "+917796958304" |
+| Financial Data | 10 | "4483708590063174" |
+| Government ID | 10 | "2361 2400 3956", "GSWRI9171C" |
+| Non-PII (control) | 10 | "Ocean Blue", "Completed", "42" |
 
 ---
 
 ## ⚙️ Configurable Detection Rules
 
-Rules are defined in two places:
-
-### 1. Backend Detection Rules (`rules.yaml`)
-
-These are loaded at startup and registered with the Presidio NLP engine as custom recognizers:
+`config/rules.yaml` is the single source of truth. The scanner, the evaluation and the UI all use the same rules. Every rule maps to exactly one of the 5 classes, and only entities of **enabled** rules are analysed, so nothing outside the 5 classes (dates, locations) is ever reported as PII.
 
 ```yaml
-custom_recognizers:
-  - name: "IN_PAN"
-    supported_entity: "IN_PAN"
-    regex: "[A-Z]{5}[0-9]{4}[A-Z]{1}"
-    context: ["pan", "tax", "income", "govt"]
+settings:
+  sample_size: 30          # unique values sampled per column
+  min_match_ratio: 0.3     # share of sampled values that must match
+  column_name_hints: true  # low-confidence candidate if only the column name matches
 
-  - name: "IN_AADHAAR"
-    supported_entity: "IN_AADHAAR"
-    regex: "[2-9]{1}[0-9]{3}\\s[0-9]{4}\\s[0-9]{4}"
-    context: ["aadhaar", "aadhar", "uidai", "identity"]
+rules:
+  - id: IN_AADHAAR
+    entity: IN_AADHAAR
+    data_class: Government ID
+    engine: regex                # regex | presidio (built-in recognizer)
+    patterns:
+      - { name: aadhaar_grouped, regex: "\\b[2-9][0-9]{3}[\\s-][0-9]{4}[\\s-][0-9]{4}\\b", score: 0.85 }
+      - { name: aadhaar_plain,   regex: "\\b[2-9][0-9]{11}\\b", score: 0.3 }   # needs column context
+    context: [aadhaar, aadhar, uidai, uid]
+    column_keywords: [aadhaar, aadhar, uidai]
+    min_score: 0.5
+    enabled: true
 ```
 
-### 2. Frontend Rule Management (Live)
+| Rule | Entity | Class | Method |
+|------|--------|-------|--------|
+| Aadhaar Number | `IN_AADHAAR` | Government ID | Regex (4-4-4) + context |
+| PAN Card Number | `IN_PAN` | Government ID | Regex |
+| Email Address | `EMAIL_ADDRESS` | Email ID | Presidio + TLD validation |
+| Indian Mobile Number | `IN_PHONE_NUMBER` | Phone Number | Regex (+91/0, 6-9 start) |
+| International Phone | `PHONE_NUMBER` | Phone Number | Presidio + libphonenumber |
+| Credit / Debit Card | `CREDIT_CARD` | Financial Data | Presidio + Luhn checksum |
+| Bank Account Number | `IN_BANK_ACCOUNT` | Financial Data | Weak regex, needs column context |
+| Person Name | `PERSON` | Name | spaCy NER |
 
-Users can view, toggle, create, and test detection rules through the UI:
+**Column decision.** A column gets the class whose rules match the largest share of sampled values (ratio × mean score), provided at least `min_match_ratio` of the values match. Each finding records the rule, values matched / sampled, mean confidence, whether a column-name context boost applied, and **masked** sample values. Raw values are never stored.
 
-| Rule | Identifier | Algorithm | Confidence |
-|------|-----------|-----------|------------|
-| Aadhaar Number | `IN_AADHAAR` | Verhoeff Checksum + Regex | 95% |
-| PAN Card Number | `IN_PAN` | Regex Pattern | 95% |
-| Email Address | `EMAIL_ADDRESS` | Regex Pattern | 90% |
-| Phone Number | `PHONE_NUMBER` | Regex + libphonenumber | 88% |
-| Credit / Debit Card | `CREDIT_CARD` | Luhn Checksum + Regex | 92% |
-| Person Name | `PERSON` | spaCy NER (PERSON) | 85% |
-
-### Rule Test Console
-
-Users can paste sample text and the system tests all active rules against it in real-time, reporting which rules matched and their confidence scores.
+**In the UI** you can toggle rules, add custom regex rules (validated, persisted in `data/rules_state.json`), delete custom rules, and run the real detector on any text in the Rule Sandbox, optionally with a simulated column name for context.
 
 ---
 
@@ -604,46 +610,45 @@ Users can paste sample text and the system tests all active rules against it in 
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/scan/csv` | Upload and scan a CSV file (synchronous) |
-| `POST` | `/api/scan/sql` | Scan a SQL database by connection string |
-| `POST` | `/api/scan/upload` | Upload a CSV file for later scanning |
-| `POST` | `/api/scan/start` | Start an async background scan job |
-| `GET` | `/api/scan/{scanId}` | Poll scan progress (status, progress %, logs) |
-| `GET` | `/api/scan/{scanId}/results` | Get scan results after completion |
-| `POST` | `/api/scan/test-connection` | Test SQL database connectivity |
+| `POST` | `/api/scan/upload` | Upload a CSV (max 50 MB, validated); returns `uploadId` |
+| `POST` | `/api/scan/test-connection` | Test SQLite / PostgreSQL / MySQL connectivity; lists tables |
+| `POST` | `/api/scan/start` | Start a background scan (`sourceType`: `csv` or `sql`, `checklist`) |
+| `GET` | `/api/scan/{scanId}` | Poll status, progress, real per-table/column logs, summary |
+| `GET` | `/api/scan/{scanId}/results` | Records produced by that scan |
+| `GET` | `/api/scan/history` | Recent scans (feeds the dashboard trend and notifications) |
+| `POST` | `/api/scan/csv`, `/api/scan/sql` | Synchronous scans for scripting |
 
-### Inventory Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/inventory/` | List all evidence inventory items |
-| `PATCH` | `/api/inventory/{itemId}` | Update metadata for an inventory item |
-
-### Evidence Gap Endpoints
+### Inventory & Evidence Gaps
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/evidence-gaps/` | List all evidence gaps |
-| `POST` | `/api/evidence-gaps/{gapId}/resolve` | Resolve a gap by providing missing metadata |
+| `GET` | `/api/inventory/` | All scanned fields with detection evidence and metadata |
+| `PATCH` | `/api/inventory/{id}` | Set `purpose` / `retention` / `owner` / `sensitivity`, or `review_decision` (`confirmed`, `non_pii`, `reset`) |
+| `DELETE` | `/api/inventory/{id}` | Delete a record (Non-PII only; PII evidence returns 403) |
+| `POST` | `/api/inventory/reset?confirm=true` | Clear inventory and scan history |
+| `GET` | `/api/evidence-gaps/` | Gaps derived live from the inventory, sorted by severity |
+| `POST` | `/api/evidence-gaps/{gapId}/resolve` | Add missing metadata (also saved as a reviewer declaration) |
 
-### Rule Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/rules/` | List all detection rules |
-| `POST` | `/api/rules/` | Create a new detection rule |
-| `POST` | `/api/rules/{ruleId}/toggle` | Enable/disable a rule |
-| `POST` | `/api/rules/test` | Test all active rules against input text |
-
-### Dashboard & Reporting Endpoints
+### Rules, Config & Evaluation
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/dashboard/summary` | Get KPI summary (total fields, matched, gaps) |
-| `GET` | `/api/dashboard/charts` | Get chart data (PII by class, trend) |
-| `GET` | `/api/evaluation/` | Run evaluation on labelled test set |
-| `GET` | `/api/reports/` | List available reports |
-| `GET` | `/api/reports/{reportId}/download` | Download a report (JSON format) |
+| `GET` / `POST` | `/api/rules/` | List rules / create a validated custom regex rule |
+| `POST` | `/api/rules/{id}/toggle` | Enable or disable a rule (affects scans and evaluation) |
+| `DELETE` | `/api/rules/{id}` | Delete a custom rule (built-in rules: 403) |
+| `POST` | `/api/rules/test` | Run the real detector on sandbox text |
+| `GET` | `/api/config/checklist`, `/api/config/data-classes` | Checklist attributes and the 5 classes |
+| `GET` | `/api/evaluation/?refresh=false` | Cached value-level and column-level evaluation |
+| `POST` | `/api/evaluate` | Metrics for arbitrary `true_labels` / `predicted_labels` |
+
+### Dashboard & Reports
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/dashboard/summary` | KPIs computed from the inventory (PII only, Non-PII excluded) |
+| `GET` | `/api/dashboard/charts` | PII by class, plus inventory/gap totals after each scan |
+| `GET` | `/api/reports/` | Report catalog with live scores |
+| `GET` | `/api/reports/{id}/download?format=pdf\|json` | `evidence_manifest` (final technical report), `rep-001`…`rep-004` |
 
 ---
 
@@ -737,10 +742,32 @@ Create a `.env` file in `frontend/`:
 
 ```env
 VITE_API_URL=http://localhost:8000/api
-VITE_USE_MOCK=false
 ```
 
-Set `VITE_USE_MOCK=true` to run the frontend with mock data (no backend required).
+The frontend always talks to the real backend. If the backend is unreachable, every page shows an error banner instead of silently displaying mock data.
+
+### 5. Demo Walkthrough
+
+1. **New Scan → SQLite → `data/sample.db` → Test Connection → Launch Scan.** 7 personal-data candidates and 2 evidence gaps (`payments.account_number` has no declaration, `customers.pan` has no retention).
+2. **New Scan → Upload CSV → `data/large_test_set.csv`.** Enable *Data Owner* in the checklist to see how the configurable checklist creates extra gaps.
+3. **Evidence Gaps → Review & Add Metadata.** The declaration is saved to `data/declared_metadata.json`, so re-scanning the same source links it automatically.
+4. **Detection Rules →** disable a rule or add a custom one, then **Evaluation → Re-run** to see the per-class precision/recall change.
+5. **Reports → Final Technical Evidence Report (PDF).**
+
+To start over: **Inventory → Reset** (or `POST /api/inventory/reset?confirm=true`).
+
+### Configuration Files
+
+| File | Purpose |
+|------|---------|
+| `config/rules.yaml` | Detection rules: regex patterns, context words, column keywords, min confidence, enabled flag, sampling settings |
+| `config/data_classes.yaml` | The 5 data classes and their handling tier (used for gap severity) |
+| `config/evidence_checklist.yaml` | Checklist attributes (purpose, retention, owner) and which are required by default |
+| `config/metadata_registry.yaml` | Declared purpose / retention / owner per `(source, field)`. SQL source = `<db>.<table>`, CSV source = file name |
+
+Runtime state (gitignored): `data/store_state.json` (inventory and scan history), `data/rules_state.json` (rule toggles and custom rules), `data/declared_metadata.json` (reviewer declarations).
+
+> ⚠️ The API has no authentication. It is meant for local use on synthetic data; CORS only allows `http://localhost:5173` by default (override with `PRIVISTA_CORS_ORIGINS`).
 
 ---
 
@@ -749,9 +776,9 @@ Set `VITE_USE_MOCK=true` to run the frontend with mock data (no backend required
 | File | Description |
 |------|-------------|
 | `data/sample.db` | Pre-seeded SQLite database with 3 tables: `customers` (20 rows), `payments` (15 rows), `system_logs` (25 rows) |
-| `data/labelled_test_set.csv` | 51 manually labelled samples across all 5 PII classes — used for evaluation |
+| `data/labelled_test_set.csv` | 60 labelled values: 10 per PII class + 10 Non-PII controls. Used for value-level evaluation |
 | `data/large_test_set.csv` | 100-row synthetic CSV generated with Faker (Indian locale) |
-| `data/ground_truth.csv` | Column-level ground truth labels for evaluation |
+| `data/ground_truth.csv` | Column-level ground truth for `large_test_set.csv`. Used for the column-level evaluation check |
 | `scripts/seed_sql_demo.py` | Python script that creates and populates `sample.db` with realistic Indian PII data |
 | `tests/generate_test_data.py` | Faker-based generator for synthetic test datasets |
 

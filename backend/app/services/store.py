@@ -1,363 +1,259 @@
-inventory = {
-    "inv-001": {
-        "id": "inv-001",
-        "field": "customer_name",
-        "class": "Name",
-        "source": "kyc_prod.customers.full_name",
-        "purpose": "Identity Verification (KYC)",
-        "retention": "7 Years statutory",
-        "sensitivity": "High",
-        "encryption": "AES-256 GCM",
-        "department": "Compliance & Risk",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-002": {
-        "id": "inv-002",
-        "field": "email_address",
-        "class": "Email ID",
-        "source": "crm.contacts.email",
-        "purpose": "Account Notifications",
-        "retention": "2 Years",
-        "sensitivity": "Medium",
-        "encryption": "AES-256 GCM",
-        "department": "Marketing",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-003": {
-        "id": "inv-003",
-        "field": "phone_number",
-        "class": "Phone Number",
-        "source": "crm.contacts.phone",
-        "purpose": "Customer Support",
-        "retention": "2 Years",
-        "sensitivity": "Medium",
-        "encryption": "AES-256 GCM",
-        "department": "Customer Success",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-004": {
-        "id": "inv-004",
-        "field": "aadhaar_number",
-        "class": "Government ID",
-        "source": "kyc_prod.identity.aadhaar",
-        "purpose": "Identity Verification (KYC)",
-        "retention": "7 Years statutory",
-        "sensitivity": "Critical",
-        "encryption": "Tokenized Vault",
-        "department": "Compliance & Risk",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-005": {
-        "id": "inv-005",
-        "field": "pan_number",
-        "class": "Government ID",
-        "source": "kyc_prod.identity.pan",
-        "purpose": "Tax Reporting",
-        "retention": "7 Years statutory",
-        "sensitivity": "Critical",
-        "encryption": "Tokenized Vault",
-        "department": "Finance",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-006": {
-        "id": "inv-006",
-        "field": "credit_card_number",
-        "class": "Financial Data",
-        "source": "payments.cards.card_number",
-        "purpose": "Billing Settlement",
-        "retention": "3 Years",
-        "sensitivity": "Critical",
-        "encryption": "Tokenized Vault",
-        "department": "Finance",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-007": {
-        "id": "inv-007",
-        "field": "bank_account_number",
-        "class": "Financial Data",
-        "source": "payments.accounts.account_no",
-        "purpose": "Unspecified",
-        "retention": "Undefined",
-        "sensitivity": "High",
-        "encryption": "AES-256 GCM",
-        "department": "Finance",
-        "status": "Evidence Gap",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": ["purpose", "retention"],
-    },
-    "inv-008": {
-        "id": "inv-008",
-        "field": "applicant_name",
-        "class": "Name",
-        "source": "underwriting.applications.applicant_name",
-        "purpose": "Unspecified",
-        "retention": "Undefined",
-        "sensitivity": "High",
-        "encryption": "AES-256 GCM",
-        "department": "Underwriting",
-        "status": "Evidence Gap",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": ["purpose", "retention"],
-    },
-    "inv-009": {
-        "id": "inv-009",
-        "field": "contact_email",
-        "class": "Email ID",
-        "source": "support.tickets.contact_email",
-        "purpose": "Support Communication",
-        "retention": "1 Year",
-        "sensitivity": "Medium",
-        "encryption": "AES-256 GCM",
-        "department": "Customer Success",
-        "status": "Matched",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-010": {
-        "id": "inv-010",
-        "field": "debit_card_number",
-        "class": "Financial Data",
-        "source": "payments.debit_cards.card_number",
-        "purpose": "Unspecified",
-        "retention": "Undefined",
-        "sensitivity": "Critical",
-        "encryption": "Plaintext (Pending Fix)",
-        "department": "Finance",
-        "status": "Evidence Gap",
-        "pii_type": "",
-        "confidence": 0.0,
-        "missing_attributes": ["purpose", "retention"],
-    },
-    "inv-011": {
-        "id": "inv-011",
-        "field": "created_at",
-        "class": "Non-PII",
-        "source": "analytics.events.created_at",
-        "purpose": "Event timestamp logging",
-        "retention": "30 Days",
-        "sensitivity": "None",
-        "encryption": "N/A",
-        "department": "Engineering",
-        "status": "Non-PII",
-        "pii_type": "NONE",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-    "inv-012": {
-        "id": "inv-012",
-        "field": "favorite_color",
-        "class": "Non-PII",
-        "source": "analytics.preferences.favorite_color",
-        "purpose": "UI Theme Customization",
-        "retention": "Indefinite",
-        "sensitivity": "None",
-        "encryption": "N/A",
-        "department": "Product",
-        "status": "Non-PII",
-        "pii_type": "NONE",
-        "confidence": 0.0,
-        "missing_attributes": [],
-    },
-}
+# app/services/store.py
+"""
+Evidence store: the inventory of scanned fields plus scan history, persisted to
+data/store_state.json.
 
-evidence_gaps = {
-    "gap-001": {
-        "id": "gap-001",
-        "field": "bank_account_number",
-        "source": "payments.accounts.account_no",
-        "class": "Financial Data",
-        "severity": "High",
-        "recommendation": "Assign processing purpose and retention for payout accounts.",
-        "gapReason": "Missing purpose and retention",
-        "missingAttributes": ["purpose", "retention"],
-    },
-    "gap-002": {
-        "id": "gap-002",
-        "field": "applicant_name",
-        "source": "underwriting.applications.applicant_name",
-        "class": "Name",
-        "severity": "High",
-        "recommendation": "Assign processing purpose and retention for applicant names.",
-        "gapReason": "Missing purpose and retention",
-        "missingAttributes": ["purpose", "retention"],
-    },
-    "gap-003": {
-        "id": "gap-003",
-        "field": "debit_card_number",
-        "source": "payments.debit_cards.card_number",
-        "class": "Financial Data",
-        "severity": "Critical",
-        "recommendation": "Assign purpose, retention, and encryption for debit card numbers.",
-        "gapReason": "Missing purpose, retention, encryption",
-        "missingAttributes": ["purpose", "retention", "encryption"],
-    },
-    "gap-004": {
-        "id": "gap-004",
-        "field": "aadhaar_number",
-        "source": "legacy.customer_dump.aadhaar",
-        "class": "Government ID",
-        "severity": "Critical",
-        "recommendation": "Assign purpose, retention, and owner for legacy Aadhaar records.",
-        "gapReason": "Missing purpose, retention, department",
-        "missingAttributes": ["purpose", "retention", "department"],
-    },
-}
-
-rules = {
-    "rule-001": {
-        "id": "rule-001",
-        "name": "Aadhaar Number",
-        "identifier": "IN_AADHAAR",
-        "category": "Government ID",
-        "pattern": r"^[2-9]{1}[0-9]{3}\s[0-9]{4}\s[0-9]{4}$",
-        "algorithm": "Verhoeff Checksum + Regex",
-        "confidenceThreshold": 95,
-        "enabled": True,
-    },
-    "rule-002": {
-        "id": "rule-002",
-        "name": "PAN Card Number",
-        "identifier": "IN_PAN",
-        "category": "Government ID",
-        "pattern": r"^[A-Z]{5}[0-9]{4}[A-Z]{1}$",
-        "algorithm": "Regex Pattern",
-        "confidenceThreshold": 95,
-        "enabled": True,
-    },
-    "rule-003": {
-        "id": "rule-003",
-        "name": "Email Address",
-        "identifier": "EMAIL_ADDRESS",
-        "category": "Email ID",
-        "pattern": r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$",
-        "algorithm": "Regex Pattern",
-        "confidenceThreshold": 90,
-        "enabled": True,
-    },
-    "rule-004": {
-        "id": "rule-004",
-        "name": "Phone Number",
-        "identifier": "PHONE_NUMBER",
-        "category": "Phone Number",
-        "pattern": r"^(\+91|0)?[6-9][0-9]{9}$",
-        "algorithm": "Regex + libphonenumber",
-        "confidenceThreshold": 88,
-        "enabled": True,
-    },
-    "rule-005": {
-        "id": "rule-005",
-        "name": "Credit / Debit Card Number",
-        "identifier": "CREDIT_CARD",
-        "category": "Financial Data",
-        "pattern": r"^[0-9]{13,19}$",
-        "algorithm": "Luhn Checksum + Regex",
-        "confidenceThreshold": 92,
-        "enabled": True,
-    },
-    "rule-006": {
-        "id": "rule-006",
-        "name": "Person Name",
-        "identifier": "PERSON",
-        "category": "Name",
-        "pattern": r"^[A-Z][a-z]+(\s[A-Z][a-z]+)+$",
-        "algorithm": "spaCy NER (PERSON)",
-        "confidenceThreshold": 85,
-        "enabled": True,
-    },
-}
-
-reports = {
-    "rep-001": {
-        "id": "rep-001",
-        "title": "Evidence Inventory Summary",
-        "framework": "Technical Evidence",
-        "summary": "Complete inventory of discovered personal data fields with documented purpose, retention, and owner metadata.",
-        "generatedDate": "2026-10-18",
-        "score": "91% documented",
-        "status": "Ready",
-    },
-    "rep-002": {
-        "id": "rep-002",
-        "title": "Evidence Gap Register",
-        "framework": "Technical Evidence",
-        "summary": "List of discovered personal data fields missing purpose, retention, or owner metadata.",
-        "generatedDate": "2026-10-18",
-        "score": "28 gaps open",
-        "status": "Ready",
-    },
-    "rep-003": {
-        "id": "rep-003",
-        "title": "Detection Rules Configuration",
-        "framework": "Technical Evidence",
-        "summary": "Snapshot of active configurable detection rules and confidence thresholds.",
-        "generatedDate": "2026-10-17",
-        "score": "6 rules active",
-        "status": "Ready",
-    },
-    "evidence_manifest": {
-        "id": "evidence_manifest",
-        "title": "Personal Data Technical Evidence & Gap Manifest",
-        "framework": "Technical Privacy Evidence (PS-019)",
-        "summary": "Consolidated technical evidence documenting discovered personal data fields, purpose/retention metadata coverage, and identified evidence gaps.",
-        "generatedDate": "2026-10-20",
-        "score": "91% documented",
-        "status": "Ready",
-    },
-}
-
-scan_jobs = {}
-uploads = {}
-
-import os
+Evidence gaps are *derived* from the inventory (any personal-data field missing a
+required checklist attribute), so the inventory and gap register can never drift
+apart.
+"""
 import json
+import shutil
+import threading
+import uuid
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
 
-DATA_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "data"))
-STATE_FILE = os.path.join(DATA_DIR, "store_state.json")
+from app.core.config import (
+    CHECKLIST_KEYS,
+    DEFAULT_REQUIRED_ATTRS,
+    NON_PII,
+    STORE_STATE_FILE,
+    class_sensitivity,
+)
 
-def save_store():
-    try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        payload = {
-            "inventory": inventory,
-            "evidence_gaps": evidence_gaps,
-        }
-        with open(STATE_FILE, "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2)
-    except Exception as e:
-        print(f"Warning: Failed to save store state: {e}")
+STATE_VERSION = 2
 
-def load_store():
-    if os.path.exists(STATE_FILE):
+_lock = threading.RLock()
+inventory: Dict[str, Dict[str, Any]] = {}
+scan_history: List[Dict[str, Any]] = []
+scan_jobs: Dict[str, Dict[str, Any]] = {}   # in-memory only
+uploads: Dict[str, Dict[str, Any]] = {}     # upload id -> {path, filename}
+
+
+def now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+# ─── Persistence ──────────────────────────────────────────────────────────────
+
+def save_store() -> None:
+    with _lock:
         try:
-            with open(STATE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data.get("inventory"), dict):
-                    inventory.update(data["inventory"])
-                if isinstance(data.get("evidence_gaps"), dict):
-                    evidence_gaps.update(data["evidence_gaps"])
+            STORE_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "version": STATE_VERSION,
+                "inventory": inventory,
+                "scan_history": scan_history[-200:],
+                "uploads": uploads,
+            }
+            tmp = STORE_STATE_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp.replace(STORE_STATE_FILE)
         except Exception as e:
-            print(f"Warning: Failed to load store state: {e}")
+            print(f"Warning: failed to save store state: {e}")
 
-# Initial load of saved state
+
+def load_store() -> None:
+    if not STORE_STATE_FILE.exists():
+        return
+    try:
+        data = json.loads(STORE_STATE_FILE.read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"Warning: failed to load store state: {e}")
+        return
+    if data.get("version") != STATE_VERSION:
+        # Pre-v2 state contained hard-coded demo records; keep a backup and start clean.
+        backup = STORE_STATE_FILE.with_name("store_state.legacy.json")
+        shutil.copyfile(STORE_STATE_FILE, backup)
+        print(f"Info: legacy store state moved to {backup.name}; starting with an empty inventory.")
+        return
+    inventory.update(data.get("inventory") or {})
+    scan_history.extend(data.get("scan_history") or [])
+    uploads.update(data.get("uploads") or {})
+
+
+# ─── Status evaluation ────────────────────────────────────────────────────────
+
+def is_pii(item: Dict[str, Any]) -> bool:
+    return item.get("status") != NON_PII
+
+
+def evaluate_item(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Recompute status / missing attributes from the item's checklist."""
+    if item.get("review_decision") == "non_pii" or item.get("class") == NON_PII:
+        item["status"] = NON_PII
+        item["missing_attributes"] = []
+        return item
+    required = item.get("required_attributes") or DEFAULT_REQUIRED_ATTRS
+    item["missing_attributes"] = [k for k in required if not item.get(k)]
+    item["status"] = "Evidence Gap" if item["missing_attributes"] else "Matched"
+    return item
+
+
+def review_label(item: Dict[str, Any]) -> str:
+    decision = item.get("review_decision")
+    if decision == "non_pii":
+        return "Rejected as Non-PII"
+    if decision == "confirmed":
+        return "Confirmed by reviewer"
+    if item.get("detected_class") in (None, NON_PII):
+        return "Not flagged"
+    return "Pending review"
+
+
+def _find(source: str, field: str) -> Optional[Dict[str, Any]]:
+    s, f = source.lower(), field.lower()
+    for item in inventory.values():
+        if item["source"].lower() == s and item["field"].lower() == f:
+            return item
+    return None
+
+
+def upsert_finding(rec: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+    """Insert a scanner finding or update the existing record for the same (source, field)."""
+    with _lock:
+        existing = _find(rec["source"], rec["field"])
+        ts = now_iso()
+        if existing:
+            keep = {
+                "id": existing["id"],
+                "first_seen": existing.get("first_seen", ts),
+                "review_decision": existing.get("review_decision"),
+                "sensitivity": existing.get("sensitivity") if existing.get("detected_class") == rec.get("detected_class") else rec.get("sensitivity"),
+            }
+            existing.clear()
+            existing.update(rec)
+            existing.update(keep)
+            item, is_new = existing, False
+        else:
+            item = {**rec, "id": f"inv-{uuid.uuid4().hex[:8]}", "first_seen": ts, "review_decision": None}
+            inventory[item["id"]] = item
+            is_new = True
+        item["last_seen"] = ts
+        if item.get("review_decision") == "non_pii":
+            item["class"] = NON_PII
+        evaluate_item(item)
+        item["review_status"] = review_label(item)
+        return item, is_new
+
+
+def apply_patch(item: Dict[str, Any], patch: Dict[str, Any]) -> Dict[str, Any]:
+    """Apply reviewer edits (metadata, sensitivity, review decision)."""
+    with _lock:
+        for key in CHECKLIST_KEYS:
+            if key in patch:
+                v = patch[key]
+                item[key] = (str(v).strip() or None) if v is not None else None
+        if patch.get("sensitivity") in ("Critical", "High", "Medium", "Low"):
+            item["sensitivity"] = patch["sensitivity"]
+
+        decision = patch.get("review_decision")
+        # Backwards compatibility with older clients that sent status/class = Non-PII
+        if patch.get("status") == NON_PII or patch.get("class") == NON_PII:
+            decision = "non_pii"
+        if decision == "non_pii":
+            item["review_decision"] = "non_pii"
+            item["class"] = NON_PII
+        elif decision in ("confirmed", "pii"):
+            detected = item.get("detected_class")
+            if detected in (None, NON_PII):
+                raise ValueError("This field was not flagged by any rule; assign a data class via a detection rule instead.")
+            item["review_decision"] = "confirmed" if decision == "confirmed" else None
+            item["class"] = detected
+            if item.get("sensitivity") in (None, "None"):
+                item["sensitivity"] = class_sensitivity(detected)
+        elif decision == "reset":
+            item["review_decision"] = None
+            if item.get("detected_class") not in (None, NON_PII):
+                item["class"] = item["detected_class"]
+
+        if item.get("metadata_link") in (None, "No declaration found") and any(item.get(k) for k in CHECKLIST_KEYS):
+            item["metadata_link"] = "Declared by reviewer"
+        item["updated_at"] = now_iso()
+        evaluate_item(item)
+        item["review_status"] = review_label(item)
+        return item
+
+
+# ─── Derived views ────────────────────────────────────────────────────────────
+
+def gap_for(item: Dict[str, Any]) -> Dict[str, Any]:
+    missing = item.get("missing_attributes", [])
+    sens = class_sensitivity(item["class"])
+    if sens == "Critical":
+        severity = "Critical"
+    elif "purpose" in missing or "retention" in missing:
+        severity = "High"
+    else:
+        severity = "Medium"
+    location = f"{item['source']}.{item['field']}"
+    return {
+        "id": f"gap-{item['id']}",
+        "item_id": item["id"],
+        "field": item["field"],
+        "source": item["source"],
+        "source_type": item.get("source_type"),
+        "class": item["class"],
+        "severity": severity,
+        "missingAttributes": missing,
+        "gapReason": "Missing " + ", ".join(missing),
+        "recommendation": (
+            f"Record the declared {' and '.join(missing)} for {location} in the metadata registry, "
+            f"or mark the field as Non-PII if review shows it is not personal data."
+        ),
+        "purpose": item.get("purpose"),
+        "retention": item.get("retention"),
+        "owner": item.get("owner"),
+        "confidence": item.get("confidence"),
+        "detected_at": item.get("last_seen"),
+    }
+
+
+def list_gaps() -> List[Dict[str, Any]]:
+    order = {"Critical": 0, "High": 1, "Medium": 2}
+    with _lock:
+        gaps = [gap_for(i) for i in inventory.values() if i.get("status") == "Evidence Gap"]
+    return sorted(gaps, key=lambda g: (order.get(g["severity"], 3), g["source"], g["field"]))
+
+
+def get_gap(gap_id: str) -> Optional[Dict[str, Any]]:
+    item_id = gap_id[4:] if gap_id.startswith("gap-") else gap_id
+    item = inventory.get(item_id)
+    if item and item.get("status") == "Evidence Gap":
+        return gap_for(item)
+    return None
+
+
+def stats() -> Dict[str, Any]:
+    with _lock:
+        items = list(inventory.values())
+    pii = [i for i in items if is_pii(i)]
+    matched = sum(1 for i in pii if i["status"] == "Matched")
+    gaps = sum(1 for i in pii if i["status"] == "Evidence Gap")
+    sources = {}
+    for i in items:
+        sources[i["source"]] = i.get("source_type", "csv")
+    by_class: Dict[str, int] = {}
+    for i in pii:
+        by_class[i["class"]] = by_class.get(i["class"], 0) + 1
+    return {
+        "total_fields": len(items),
+        "pii_fields": len(pii),
+        "non_pii_fields": len(items) - len(pii),
+        "matched": matched,
+        "gaps": gaps,
+        "coverage_pct": round(matched / len(pii) * 100) if pii else 0,
+        "sources": sources,
+        "by_class": by_class,
+    }
+
+
+def reset() -> None:
+    with _lock:
+        inventory.clear()
+        scan_history.clear()
+        save_store()
+
+
 load_store()

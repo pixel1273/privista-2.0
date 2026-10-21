@@ -1,13 +1,19 @@
+# The 5 predefined personal-data classes (PS-019).
+# `sensitivity` is a technical handling tier used to rank evidence gaps.
+# It is NOT a legal classification.
 data_classes:
   Name:
-    - PERSON
+    sensitivity: High
+    description: Names of natural persons
   Email ID:
-    - EMAIL_ADDRESS
+    sensitivity: Medium
+    description: Email addresses
   Phone Number:
-    - IN_PHONE_NUMBER
-  Government ID:
-    - IN_PAN
-    - IN_AADHAAR
+    sensitivity: Medium
+    description: Mobile and landline numbers
   Financial Data:
-    - CREDIT_CARD
-    - IN_BANK_ACCOUNT
+    sensitivity: Critical
+    description: Payment card and bank account numbers
+  Government ID:
+    sensitivity: Critical
+    description: Aadhaar, PAN and similar identifiers

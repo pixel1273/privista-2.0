@@ -1,4 +1,6 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { api } from '../../services/api';
 import { 
   LayoutDashboard, 
   Search, 
@@ -12,15 +14,25 @@ import {
 
 const navItems = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'New Scan', path: '/scan', icon: Search, badge: 'Live' },
+  { name: 'New Scan', path: '/scan', icon: Search },
   { name: 'Evidence Inventory', path: '/inventory', icon: Database },
-  { name: 'Evidence Gaps', path: '/gaps', icon: AlertCircle, badgeCount: 4 },
+  { name: 'Evidence Gaps', path: '/gaps', icon: AlertCircle, countKey: 'evidence_gaps' },
   { name: 'Detection Rules', path: '/rules', icon: ShieldCheck },
   { name: 'Evaluation', path: '/evaluation', icon: BarChart3 },
   { name: 'Audit Reports', path: '/reports', icon: FileText },
 ];
 
 export default function Sidebar() {
+  const location = useLocation();
+  const [summary, setSummary] = useState(null);
+  const [online, setOnline] = useState(null);
+
+  useEffect(() => {
+    api.getSummary()
+      .then((s) => { setSummary(s); setOnline(true); })
+      .catch(() => setOnline(false));
+  }, [location.key]);
+
   return (
     <aside className="w-64 bg-[#0F172A] border-r border-slate-800 flex flex-col justify-between shrink-0 select-none text-slate-200">
       <div>
@@ -81,13 +93,13 @@ export default function Sidebar() {
                       </span>
                     )}
 
-                    {item.badgeCount && (
+                    {item.countKey && summary?.[item.countKey] > 0 && (
                       <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full ${
                         isActive 
                           ? 'bg-red-700/80 text-white' 
                           : 'bg-red-500/20 text-red-300 border border-red-500/30'
                       }`}>
-                        {item.badgeCount}
+                        {summary[item.countKey]}
                       </span>
                     )}
                   </>
@@ -108,12 +120,21 @@ export default function Sidebar() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
               </span>
-              <span className="text-xs font-semibold text-slate-200">Scanner Engine</span>
+              <span className="text-xs font-semibold text-slate-200">Backend API</span>
             </div>
-            <span className="text-[10px] text-blue-400 font-medium bg-blue-500/15 px-1.5 py-0.5 rounded border border-blue-500/20">Active</span>
+            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${
+              online ? 'text-emerald-400 bg-emerald-500/15 border-emerald-500/20'
+                : online === false ? 'text-red-300 bg-red-500/15 border-red-500/30'
+                  : 'text-slate-400 bg-slate-500/15 border-slate-500/20'}`}>
+              {online ? 'Online' : online === false ? 'Offline' : '…'}
+            </span>
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            Continuous discovery monitoring 28 connected data stores.
+            {online === false
+              ? 'Start the backend on port 8000.'
+              : summary
+                ? `${summary.total_sources} source(s) · ${summary.fields_scanned} fields scanned · ${summary.scans_run} scan(s)`
+                : 'Connecting…'}
           </p>
         </div>
 
@@ -123,7 +144,7 @@ export default function Sidebar() {
             <CheckCircle2 size={14} className="text-blue-400" />
             <span>PS-019 Discovery</span>
           </div>
-          <span className="text-[11px] text-slate-500 font-mono">v2.4.0</span>
+          <span className="text-[11px] text-slate-500 font-mono">v2.0.0</span>
         </div>
       </div>
     </aside>

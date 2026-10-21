@@ -1,159 +1,211 @@
-import { useState, useEffect } from 'react';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  Legend 
-} from 'recharts';
-import { api, mockEvaluation } from '../services/api';
+import { useState, useEffect, useCallback } from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
+import { api, errorMessage } from '../services/api';
+import ErrorBanner from '../components/common/ErrorBanner';
+
+function Kpi({ label, value, unit = '%', hint }) {
+  return (
+    <div className="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
+      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</span>
+      <div className="flex items-baseline gap-1 mt-1">
+        <span className="text-3xl font-extrabold text-slate-900">{value}</span>
+        <span className="text-xs font-bold text-slate-500">{unit}</span>
+      </div>
+      <p className="text-xs text-slate-500 mt-1">{hint}</p>
+    </div>
+  );
+}
+
+function ConfusionCell({ label, value, hint, cls }) {
+  return (
+    <div className={`p-3.5 rounded-xl border ${cls}`}>
+      <span className="text-[10px] font-bold uppercase tracking-wider block">{label}</span>
+      <p className="text-xl font-extrabold mt-1">{value}</p>
+      <span className="text-[10px] opacity-70">{hint}</span>
+    </div>
+  );
+}
 
 export default function Evaluation() {
-  const [data, setData] = useState(mockEvaluation);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await api.getEvaluation();
-        setData(res || mockEvaluation);
-      } catch (err) {
-        console.warn('Backend unavailable, using mock:', err);
-      }
+  const load = useCallback(async (refresh = false) => {
+    setLoading(true);
+    try {
+      setData(await api.getEvaluation(refresh));
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
     }
-    load();
   }, []);
+  useEffect(() => { load(false); }, [load]);
 
-  const cm = data.confusion_matrix;
-  const totalPreds = cm.true_positive + cm.false_positive + cm.false_negative + cm.true_negative;
+  const cm = data?.confusion_matrix;
+  const cc = data?.class_confusion;
+  const col = data?.column_level;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      {/* Header */}
-      <div className="pb-3 border-b border-slate-200">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Model Evaluation & Benchmark Analytics</h1>
-          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            Gold Standard Test Set
-          </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-200">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Detector Evaluation</h1>
+          <p className="text-slate-500 text-sm mt-0.5">
+            Per-class precision and recall of the current rule set on the manually labelled test set
+            {data ? ` (${data.dataset}, ${data.samples} samples, evaluated ${data.evaluated_at})` : ''}.
+          </p>
         </div>
-        <p className="text-slate-500 text-sm mt-0.5">
-          Validation metrics and confusion matrices across the manually labelled test set (50 ground-truth samples across 5 predefined data classes).
-        </p>
+        <button type="button" onClick={() => load(true)} disabled={loading}
+          className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50">
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> {loading ? 'Evaluating…' : 'Re-run Evaluation'}
+        </button>
       </div>
 
-      {/* KPI Row (White, Blue, Grey) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Precision Score</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold text-slate-900">{data.overall.precision}%</span>
-            <span className="text-xs font-bold text-blue-600">{data.overall.precision_change}</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">Reliability against false positives</p>
-        </div>
+      <ErrorBanner message={error} onRetry={() => load(true)} />
+      {!data && !error && <p className="text-sm text-slate-500">Running the detector on the labelled test set…</p>}
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Recall Score</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold text-slate-900">{data.overall.recall}%</span>
-            <span className="text-xs font-bold text-blue-600">{data.overall.recall_change}</span>
+      {data && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Kpi label="Precision (micro)" value={data.overall.precision} hint={`Macro: ${data.macro.precision}%`} />
+            <Kpi label="Recall (micro)" value={data.overall.recall} hint={`Macro: ${data.macro.recall}%`} />
+            <Kpi label="F1 (micro)" value={data.overall.f1_score} hint={`Macro: ${data.macro.f1}% · Accuracy ${data.overall.accuracy}%`} />
+            <Kpi label="Latency" value={data.overall.latency_ms} unit="ms / value" hint="Measured during this evaluation run" />
           </div>
-          <p className="text-xs text-slate-500 mt-1">Coverage of actual personal data</p>
-        </div>
 
-        <div className="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">F1 Harmonic Mean</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold text-slate-900">{data.overall.f1_score}%</span>
-            <span className="text-xs font-bold text-blue-600">{data.overall.f1_change}</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">Balanced accuracy indicator</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 card-shadow">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Inference Latency</span>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold text-slate-900">{data.overall.latency_ms}</span>
-            <span className="text-xs font-bold text-slate-500">ms / record</span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">Throughput: ~54,000 rows/sec</p>
-        </div>
-      </div>
-
-      {/* Main Charts: Category Performance & Confusion Matrix */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Category Breakdown Bar Chart */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow lg:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Per-Category Precision vs Recall</h2>
-              <p className="text-xs text-slate-500">Benchmark results segregated by personal data class</p>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow lg:col-span-2">
+              <h2 className="text-base font-bold text-slate-900">Per-Class Precision / Recall / F1</h2>
+              <p className="text-xs text-slate-500 mb-4">Non-PII control rows are negatives: predicting a class for them is a false positive.</p>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.categories} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <Tooltip contentStyle={{ borderRadius: '8px', fontSize: '12px' }} />
+                    <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                    <Bar dataKey="precision" name="Precision %" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="recall" name="Recall %" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="f1" name="F1 %" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="overflow-x-auto mt-4">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                    <tr>{['Class', 'Precision', 'Recall', 'F1', 'Support', 'TP', 'FP', 'FN'].map((h) => <th key={h} className="py-2 pr-3">{h}</th>)}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.categories.map((c) => (
+                      <tr key={c.name}>
+                        <td className="py-2 pr-3 font-semibold text-slate-800">{c.name}</td>
+                        <td className="py-2 pr-3">{c.precision}%</td>
+                        <td className="py-2 pr-3">{c.recall}%</td>
+                        <td className="py-2 pr-3">{c.f1}%</td>
+                        <td className="py-2 pr-3">{c.support}</td>
+                        <td className="py-2 pr-3">{c.tp}</td>
+                        <td className="py-2 pr-3">{c.fp}</td>
+                        <td className="py-2 pr-3">{c.fn}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <span className="text-xs text-slate-400 font-mono">{totalPreds > 0 ? `${totalPreds} Samples` : '50 Samples'}</span>
-          </div>
 
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.categories} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis domain={[80, 100]} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0', borderRadius: '8px', fontSize: '12px' }} />
-                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                <Bar dataKey="precision" name="Precision %" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="recall" name="Recall %" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="f1" name="F1 Score %" fill="#cbd5e1" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Confusion Matrix Table Box */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow flex flex-col justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 mb-1">Confusion Matrix</h2>
-            <p className="text-xs text-slate-500 mb-4">Distribution of predictions against test set truth.</p>
-
-            <div className="grid grid-cols-2 gap-2 text-center text-xs">
-              {/* True Positive */}
-              <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">True Positive (TP)</span>
-                <p className="text-xl font-extrabold text-blue-900 mt-1">{cm.true_positive.toLocaleString()}</p>
-                <span className="text-[10px] text-blue-600">Correctly Flagged PII</span>
+            <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow">
+              <h2 className="text-base font-bold text-slate-900 mb-1">PII vs. Non-PII</h2>
+              <p className="text-xs text-slate-500 mb-4">Each sample counted once.</p>
+              <div className="grid grid-cols-2 gap-2 text-center text-xs">
+                <ConfusionCell label="True Positive" value={cm.true_positive} hint="PII detected" cls="bg-blue-50 border-blue-200 text-blue-900" />
+                <ConfusionCell label="False Positive" value={cm.false_positive} hint="Non-PII flagged" cls="bg-slate-50 border-slate-200 text-slate-800" />
+                <ConfusionCell label="False Negative" value={cm.false_negative} hint="PII missed" cls="bg-slate-50 border-slate-200 text-slate-800" />
+                <ConfusionCell label="True Negative" value={cm.true_negative} hint="Non-PII ignored" cls="bg-slate-100 border-slate-200 text-slate-800" />
               </div>
-
-              {/* False Positive */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">False Positive (FP)</span>
-                <p className="text-xl font-extrabold text-slate-800 mt-1">{cm.false_positive.toLocaleString()}</p>
-                <span className="text-[10px] text-slate-500">Non-PII flagged as PII</span>
-              </div>
-
-              {/* False Negative */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">False Negative (FN)</span>
-                <p className="text-xl font-extrabold text-slate-800 mt-1">{cm.false_negative.toLocaleString()}</p>
-                <span className="text-[10px] text-slate-500">Missed personal data</span>
-              </div>
-
-              {/* True Negative */}
-              <div className="p-3.5 rounded-xl bg-slate-100 border border-slate-200">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600 block">True Negative (TN)</span>
-                <p className="text-xl font-extrabold text-slate-800 mt-1">{cm.true_negative.toLocaleString()}</p>
-                <span className="text-[10px] text-slate-500">Correct non-PII rejected</span>
-              </div>
+              <p className="mt-3 text-[11px] text-slate-500">{cm.wrong_class} PII sample(s) detected but assigned the wrong class.</p>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
-            <span className="font-semibold text-slate-700">Accuracy: </span>
-            {(((cm.true_positive + cm.true_negative) / totalPreds) * 100).toFixed(1)}% across {totalPreds.toLocaleString()} verified samples.
+          <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow overflow-x-auto">
+            <h2 className="text-base font-bold text-slate-900 mb-1">Class Confusion Matrix</h2>
+            <p className="text-xs text-slate-500 mb-3">Rows = true label, columns = predicted label.</p>
+            <table className="text-xs text-center border-collapse">
+              <thead>
+                <tr>
+                  <th className="p-2 text-left text-slate-400 font-medium">true \ predicted</th>
+                  {cc.labels.map((l) => <th key={l} className="p-2 font-semibold text-slate-600">{l}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {cc.matrix.map((row, r) => (
+                  <tr key={cc.labels[r]}>
+                    <th className="p-2 text-left font-semibold text-slate-600">{cc.labels[r]}</th>
+                    {row.map((v, c) => (
+                      <td key={c} className={`p-2 w-24 border border-slate-100 font-mono ${v === 0 ? 'text-slate-300' : r === c ? 'bg-blue-50 text-blue-800 font-bold' : 'bg-red-50 text-red-700 font-bold'}`}>{v}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-      </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow">
+              <h2 className="text-base font-bold text-slate-900 mb-1">Misclassified Samples</h2>
+              <p className="text-xs text-slate-500 mb-3">Synthetic test values the detector got wrong, for rule tuning.</p>
+              {data.errors.length === 0 ? (
+                <p className="text-xs text-emerald-700">No misclassified samples.</p>
+              ) : (
+                <table className="w-full text-xs text-left">
+                  <thead className="text-slate-500 uppercase border-b border-slate-200">
+                    <tr><th className="py-2 pr-3">Value</th><th className="py-2 pr-3">True</th><th className="py-2 pr-3">Predicted</th><th className="py-2">Rule</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.errors.map((e, i) => (
+                      <tr key={i}>
+                        <td className="py-2 pr-3 font-mono">{e.value}</td>
+                        <td className="py-2 pr-3">{e.true}</td>
+                        <td className="py-2 pr-3 text-red-700 font-semibold">{e.predicted}</td>
+                        <td className="py-2 text-slate-500">{e.rule ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {col && (
+              <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow">
+                <h2 className="text-base font-bold text-slate-900 mb-1">Column-Level Check</h2>
+                <p className="text-xs text-slate-500 mb-3">{col.dataset} · {col.accuracy}% of columns classified correctly (same code path as the scanner).</p>
+                <table className="w-full text-xs text-left">
+                  <thead className="text-slate-500 uppercase border-b border-slate-200">
+                    <tr><th className="py-2 pr-3">Column</th><th className="py-2 pr-3">True</th><th className="py-2 pr-3">Predicted</th><th className="py-2 pr-3">Matched</th><th className="py-2" /></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {col.columns.map((c) => (
+                      <tr key={c.column}>
+                        <td className="py-2 pr-3 font-mono">{c.column}</td>
+                        <td className="py-2 pr-3">{c.true}</td>
+                        <td className="py-2 pr-3">{c.predicted}</td>
+                        <td className="py-2 pr-3">{c.match_ratio != null ? `${Math.round(c.match_ratio * 100)}%` : '—'}</td>
+                        <td className="py-2">
+                          {c.correct ? <CheckCircle2 size={14} className="text-emerald-600" aria-label="correct" /> : <XCircle size={14} className="text-red-600" aria-label="incorrect" />}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

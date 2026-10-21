@@ -102,7 +102,7 @@ export default function DeleteConfirmModal({
           <div className="mt-4 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-2.5 text-xs text-amber-900 leading-relaxed">
             <AlertTriangle size={15} className="text-amber-600 shrink-0 mt-0.5" />
             <p>
-              This field was classified as <strong>Non-PII</strong> with no personal identifiers. Removing it removes it from your discovery inventory without affecting regulatory compliance metrics.
+              This field is classified as <strong>Non-PII</strong>. Deleting it removes it from the inventory without affecting evidence coverage metrics. A later scan of the same source will list it again.
             </p>
           </div>
 

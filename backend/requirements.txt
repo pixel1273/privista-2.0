@@ -33,7 +33,10 @@ packaging==26.3
 pandas==3.0.6
 phonenumbers==9.0.41
 preshed==3.0.13
+pillow==13.0.0
 presidio_analyzer==2.2.364
+psycopg2-binary==2.9.13
+PyMySQL==1.2.3
 pydantic==2.14.1
 pydantic-settings==2.16.0
 pydantic_core==2.50.1
@@ -43,6 +46,7 @@ python-dotenv==1.2.4
 python-multipart==0.0.32
 PyYAML==6.0.3
 regex==2026.9.29
+reportlab==4.4.4
 requests==2.34.2
 requests-file==3.0.1
 rich==15.0.0
