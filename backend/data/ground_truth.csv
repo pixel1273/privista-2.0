@@ -1,8 +1,8 @@
 column,true_class
 customer_name,Name
 email,Email
-phone,Phone_Number_Indian
-pan_number,Government_ID_Indian
-aadhaar,Government_ID_Indian
+phone,Phone Number
+pan_number,Government ID
+aadhaar,Government ID
 favorite_color,Unknown
 age,Unknown

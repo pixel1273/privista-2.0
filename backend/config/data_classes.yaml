@@ -1,13 +1,13 @@
 data_classes:
   Name:
     - PERSON
-  Email:
+  Email ID:
     - EMAIL_ADDRESS
-  Phone_Number_Indian:
+  Phone Number:
     - IN_PHONE_NUMBER
-  Government_ID_Indian:
+  Government ID:
     - IN_PAN
     - IN_AADHAAR
-  Financial_Data:
+  Financial Data:
     - CREDIT_CARD
     - IN_BANK_ACCOUNT

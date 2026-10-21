@@ -1,4 +1,5 @@
 import pandas as pd
+from typing import Optional
 from sqlalchemy import create_engine, inspect, text
 from app.services.detector import analyze_column
 from app.services.registry import lookup_metadata
@@ -7,8 +8,10 @@ from app.core.config import EVIDENCE_CHECKLIST_CONFIG
 REQUIRED_ATTRS = EVIDENCE_CHECKLIST_CONFIG["required_attributes"]
 
 
-def scan_csv(file_path: str) -> list[dict]:
+def scan_csv(file_path: str, required_attrs: Optional[list[str]] = None) -> list[dict]:
     """Reads a CSV, scans columns, and returns detected personal data evidence dicts."""
+    if required_attrs is None:
+        required_attrs = REQUIRED_ATTRS
     evidence_list = []
 
     try:
@@ -40,6 +43,7 @@ def scan_csv(file_path: str) -> list[dict]:
             continue
 
         meta = lookup_metadata(file_path, column)
+        missing = [k for k in required_attrs if not meta.get(k)]
 
         evidence_list.append({
             "field": column,
@@ -59,8 +63,10 @@ def scan_csv(file_path: str) -> list[dict]:
     return evidence_list
 
 
-def scan_sql(connection_string: str) -> list[dict]:
+def scan_sql(connection_string: str, required_attrs: Optional[list[str]] = None) -> list[dict]:
     """Connects to a SQL DB, scans columns, and returns detected personal data evidence dicts."""
+    if required_attrs is None:
+        required_attrs = REQUIRED_ATTRS
     evidence_list = []
 
     try:
@@ -111,6 +117,7 @@ def scan_sql(connection_string: str) -> list[dict]:
                 continue
 
             meta = lookup_metadata(source, col_name)
+            missing = [k for k in required_attrs if not meta.get(k)]
 
             evidence_list.append({
                 "field": col_name,
@@ -121,7 +128,7 @@ def scan_sql(connection_string: str) -> list[dict]:
                 "department": meta["department"],
                 "sensitivity": "High" if result["data_class"] in ("Financial Data", "Government ID") else "Medium",
                 "encryption": "AES-256 GCM",
-                "status": "Matched" if meta["purpose"] and meta["retention"] and meta["department"] else "Evidence Gap",
+               "status": "Matched" if meta["purpose"] and meta["retention"] and meta["department"] else "Evidence Gap",
                 "pii_type": result["pii_type"],
                 "confidence": result["confidence"],
                 "missing_attributes": [k for k in REQUIRED_ATTRS if not meta.get(k)],

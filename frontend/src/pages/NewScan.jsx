@@ -64,7 +64,7 @@ export default function NewScan() {
   // Scan config state
   const [scanMode, setScanMode] = useState('deep');
   const [threshold, setThreshold] = useState(90);
-  const [frameworks, setFrameworks] = useState({ dpdp: true, gdpr: true, hipaa: false, pci: true });
+  const [checklist, setChecklist] = useState({ purpose: true, retention: true, department: true, encryption: false });
 
   // Scanner execution state
   const [isScanning, setIsScanning] = useState(false);
@@ -140,7 +140,7 @@ export default function NewScan() {
         sourceRef,
         scanMode,
         threshold,
-        frameworks,
+        checklist: checklist,
       });
 
       // 3. Poll every 1 second until completed or failed
@@ -154,6 +154,10 @@ export default function NewScan() {
             clearInterval(pollRef.current);
             pollRef.current = null;
             setIsScanning(false);
+            if (s.status === 'completed') {
+             
+              try { await api.getScanResults(scanId); } catch (_) { /* best-effort */ }
+            }
             setScanCompleted(s.status === 'completed');
           }
         } catch (pollErr) {
@@ -486,34 +490,34 @@ export default function NewScan() {
                 </div>
               </div>
 
-              {/* Regulatory Frameworks */}
+              {/* Configurable Evidence Checklist Attributes */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Regulatory Framework Checkers
-                  <span className="ml-2 font-normal normal-case text-slate-400">— maps findings to selected compliance standards</span>
+                  Required Evidence Checklist Attributes
+                  <span className="ml-2 font-normal normal-case text-slate-400">— flags personal data fields lacking these attributes</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
                   {[
-                    { key: 'dpdp',  label: 'India DPDP 2023' },
-                    { key: 'gdpr',  label: 'EU GDPR' },
-                    { key: 'pci',   label: 'PCI-DSS v4.0' },
-                    { key: 'hipaa', label: 'US HIPAA' },
-                  ].map((fw) => (
+                    { key: 'purpose',    label: 'Declared Purpose' },
+                    { key: 'retention',  label: 'Retention Schedule' },
+                    { key: 'department', label: 'Department / Custodian' },
+                    { key: 'encryption', label: 'Safeguard / Encryption' },
+                  ].map((attr) => (
                     <label
-                      key={fw.key}
+                      key={attr.key}
                       className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
-                        frameworks[fw.key]
+                        checklist[attr.key]
                           ? 'border-blue-300 bg-blue-50/50 text-blue-900 font-medium'
                           : 'border-slate-200 text-slate-600'
                       }`}
                     >
                       <input
                         type="checkbox"
-                        checked={frameworks[fw.key]}
-                        onChange={() => setFrameworks(f => ({ ...f, [fw.key]: !f[fw.key] }))}
+                        checked={checklist[attr.key]}
+                        onChange={() => setChecklist(c => ({ ...c, [attr.key]: !c[attr.key] }))}
                         className="rounded accent-blue-600"
                       />
-                      <span>{fw.label}</span>
+                      <span>{attr.label}</span>
                     </label>
                   ))}
                 </div>
@@ -614,8 +618,15 @@ export default function NewScan() {
               ) : (
                 <div className="space-y-2">
                   <button
-                    onClick={() => navigate('/inventory')}
+                    onClick={() => navigate('/')}
                     className="w-full py-2.5 px-4 rounded-lg font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                  >
+                    <span>View Updated Dashboard</span>
+                    <ArrowRight size={16} />
+                  </button>
+                  <button
+                    onClick={() => navigate('/inventory')}
+                    className="w-full py-2.5 px-4 rounded-lg font-bold text-sm bg-white border border-blue-300 hover:bg-blue-50 text-blue-700 flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                   >
                     <span>Inspect Discovered Evidence</span>
                     <ArrowRight size={16} />

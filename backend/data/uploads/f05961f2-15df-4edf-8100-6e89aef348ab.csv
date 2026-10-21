@@ -1,0 +1,8 @@
+column,true_class
+customer_name,Name
+email,Email
+phone,Phone Number
+pan_number,Government ID
+aadhaar,Government ID
+favorite_color,Unknown
+age,Unknown

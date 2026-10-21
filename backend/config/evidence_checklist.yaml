@@ -2,3 +2,4 @@ required_attributes:
   - purpose
   - retention
   - department
+  - encryption

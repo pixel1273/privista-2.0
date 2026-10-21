@@ -41,7 +41,7 @@ function ModalForm({ item, onClose, onSave }) {
             <ShieldCheck size={20} />
           </div>
           <div>
-            <h3 className="font-bold text-slate-800 text-base">Assign Compliance Metadata</h3>
+            <h3 className="font-bold text-slate-800 text-base">Assign Purpose &amp; Retention Metadata</h3>
             <p className="text-xs text-slate-500 font-mono">Field: <span className="text-blue-700 font-semibold">{item.field}</span></p>
           </div>
         </div>

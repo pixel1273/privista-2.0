@@ -31,6 +31,7 @@ class ScanStartRequest(BaseModel):
     scanMode: str = "deep"
     threshold: int = 90
     frameworks: dict = {}
+    checklist: dict = {}
 
 class ScanTestConnectionRequest(BaseModel):
     dialect: str = "PostgreSQL"

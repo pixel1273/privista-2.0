@@ -1,0 +1,362 @@
+{
+  "inventory": {
+    "inv-001": {
+      "id": "inv-001",
+      "field": "customer_name",
+      "class": "Name",
+      "source": "kyc_prod.customers.full_name",
+      "purpose": "Identity Verification (KYC)",
+      "retention": "7 Years statutory",
+      "sensitivity": "High",
+      "encryption": "AES-256 GCM",
+      "department": "Compliance & Risk",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-002": {
+      "id": "inv-002",
+      "field": "email_address",
+      "class": "Email ID",
+      "source": "crm.contacts.email",
+      "purpose": "Account Notifications",
+      "retention": "2 Years",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "department": "Marketing",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-003": {
+      "id": "inv-003",
+      "field": "phone_number",
+      "class": "Phone Number",
+      "source": "crm.contacts.phone",
+      "purpose": "Customer Support",
+      "retention": "2 Years",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "department": "Customer Success",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-004": {
+      "id": "inv-004",
+      "field": "aadhaar_number",
+      "class": "Government ID",
+      "source": "kyc_prod.identity.aadhaar",
+      "purpose": "Identity Verification (KYC)",
+      "retention": "7 Years statutory",
+      "sensitivity": "Critical",
+      "encryption": "Tokenized Vault",
+      "department": "Compliance & Risk",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-005": {
+      "id": "inv-005",
+      "field": "pan_number",
+      "class": "Government ID",
+      "source": "kyc_prod.identity.pan",
+      "purpose": "Tax Reporting",
+      "retention": "7 Years statutory",
+      "sensitivity": "Critical",
+      "encryption": "Tokenized Vault",
+      "department": "Finance",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-006": {
+      "id": "inv-006",
+      "field": "credit_card_number",
+      "class": "Financial Data",
+      "source": "payments.cards.card_number",
+      "purpose": "Billing Settlement",
+      "retention": "3 Years",
+      "sensitivity": "Critical",
+      "encryption": "Tokenized Vault",
+      "department": "Finance",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-007": {
+      "id": "inv-007",
+      "field": "bank_account_number",
+      "class": "Financial Data",
+      "source": "payments.accounts.account_no",
+      "purpose": "billing",
+      "retention": "5 years",
+      "sensitivity": "High",
+      "encryption": "AES-256 GCM",
+      "department": "Compliance & Risk",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-008": {
+      "id": "inv-008",
+      "field": "applicant_name",
+      "class": "Name",
+      "source": "underwriting.applications.applicant_name",
+      "purpose": "Unspecified",
+      "retention": "Undefined",
+      "sensitivity": "High",
+      "encryption": "AES-256 GCM",
+      "department": "Underwriting",
+      "status": "Evidence Gap",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": [
+        "purpose",
+        "retention"
+      ]
+    },
+    "inv-009": {
+      "id": "inv-009",
+      "field": "contact_email",
+      "class": "Email ID",
+      "source": "support.tickets.contact_email",
+      "purpose": "Support Communication",
+      "retention": "1 Year",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "department": "Customer Success",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-010": {
+      "id": "inv-010",
+      "field": "debit_card_number",
+      "class": "Financial Data",
+      "source": "payments.debit_cards.card_number",
+      "purpose": "kyc",
+      "retention": "2",
+      "sensitivity": "Critical",
+      "encryption": "AES-256 GCM",
+      "department": "Compliance & Risk",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 0.0,
+      "missing_attributes": []
+    },
+    "inv-037": {
+      "id": "inv-037",
+      "field": "account_token",
+      "class": "Financial Data",
+      "source": "payments.tokens.account_token",
+      "purpose": "Secure Tokenized Settlement",
+      "retention": "5 Years",
+      "sensitivity": "Critical",
+      "encryption": "Tokenized Vault",
+      "department": "Payments & Risk",
+      "status": "Matched",
+      "pii_type": "",
+      "confidence": 1.0,
+      "missing_attributes": []
+    },
+    "inv-012": {
+      "field": "customer_name",
+      "class": "Name",
+      "source": "data/uploads/51dd38de-ada9-44e0-8833-594b5ba24be3.csv",
+      "purpose": "Identity Verification (KYC)",
+      "retention": "7 Years statutory",
+      "department": "Compliance & Risk",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Matched",
+      "pii_type": "PERSON",
+      "confidence": 0.85,
+      "missing_attributes": [
+        "encryption"
+      ],
+      "id": "inv-012"
+    },
+    "inv-013": {
+      "field": "email",
+      "class": "Email ID",
+      "source": "data/uploads/51dd38de-ada9-44e0-8833-594b5ba24be3.csv",
+      "purpose": "Account Notifications",
+      "retention": "2 Years",
+      "department": "Marketing",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Matched",
+      "pii_type": "EMAIL_ADDRESS",
+      "confidence": 1.0,
+      "missing_attributes": [
+        "encryption"
+      ],
+      "id": "inv-013"
+    },
+    "inv-014": {
+      "field": "phone",
+      "class": "Phone Number",
+      "source": "data/uploads/51dd38de-ada9-44e0-8833-594b5ba24be3.csv",
+      "purpose": "Customer Support",
+      "retention": "2 Years",
+      "department": "Customer Success",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Matched",
+      "pii_type": "IN_PHONE_NUMBER",
+      "confidence": 1.0,
+      "missing_attributes": [
+        "encryption"
+      ],
+      "id": "inv-014"
+    },
+    "inv-015": {
+      "field": "pan_number",
+      "class": "Government ID",
+      "source": "data/uploads/51dd38de-ada9-44e0-8833-594b5ba24be3.csv",
+      "purpose": "Tax Reporting",
+      "retention": "7 Years statutory",
+      "department": "Finance",
+      "sensitivity": "High",
+      "encryption": "AES-256 GCM",
+      "status": "Matched",
+      "pii_type": "IN_PAN",
+      "confidence": 1.0,
+      "missing_attributes": [
+        "encryption"
+      ],
+      "id": "inv-015"
+    },
+    "inv-016": {
+      "field": "aadhaar",
+      "class": "Government ID",
+      "source": "data/uploads/51dd38de-ada9-44e0-8833-594b5ba24be3.csv",
+      "purpose": "Identity Verification (KYC)",
+      "retention": "7 Years statutory",
+      "department": "Compliance & Risk",
+      "sensitivity": "High",
+      "encryption": "AES-256 GCM",
+      "status": "Matched",
+      "pii_type": "IN_AADHAAR",
+      "confidence": 1.0,
+      "missing_attributes": [
+        "encryption"
+      ],
+      "id": "inv-016"
+    },
+    "inv-020": {
+      "field": "true_class",
+      "class": "Name",
+      "source": "data/uploads/f05961f2-15df-4edf-8100-6e89aef348ab.csv",
+      "purpose": null,
+      "retention": null,
+      "department": null,
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Evidence Gap",
+      "pii_type": "PERSON",
+      "confidence": 0.85,
+      "missing_attributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ],
+      "id": "inv-020"
+    },
+    "inv-018": {
+      "field": "text",
+      "class": "Financial Data",
+      "source": "data/uploads/6fefa75f-60c8-4d6d-a9fa-1e699353ad94.csv",
+      "purpose": null,
+      "retention": null,
+      "department": null,
+      "sensitivity": "High",
+      "encryption": "AES-256 GCM",
+      "status": "Evidence Gap",
+      "pii_type": "CREDIT_CARD",
+      "confidence": 1.0,
+      "missing_attributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ],
+      "id": "inv-018"
+    },
+    "inv-019": {
+      "field": "label",
+      "class": "Name",
+      "source": "data/uploads/6fefa75f-60c8-4d6d-a9fa-1e699353ad94.csv",
+      "purpose": null,
+      "retention": null,
+      "department": null,
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Evidence Gap",
+      "pii_type": "PERSON",
+      "confidence": 0.85,
+      "missing_attributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ],
+      "id": "inv-019"
+    }
+  },
+  "evidence_gaps": {
+    "gap-002": {
+      "id": "gap-002",
+      "field": "applicant_name",
+      "source": "underwriting.applications.applicant_name",
+      "class": "Name",
+      "severity": "High",
+      "recommendation": "Assign processing purpose and retention for applicant names.",
+      "gapReason": "Missing purpose and retention",
+      "missingAttributes": [
+        "purpose",
+        "retention"
+      ]
+    },
+    "gap-004": {
+      "id": "gap-004",
+      "field": "label",
+      "source": "data/uploads/6fefa75f-60c8-4d6d-a9fa-1e699353ad94.csv",
+      "class": "Name",
+      "severity": "High",
+      "recommendation": "Assign missing metadata for label.",
+      "gapReason": "Missing purpose, retention, department, encryption",
+      "missingAttributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ]
+    },
+    "gap-003": {
+      "id": "gap-003",
+      "field": "true_class",
+      "source": "data/uploads/f05961f2-15df-4edf-8100-6e89aef348ab.csv",
+      "class": "Name",
+      "severity": "High",
+      "recommendation": "Assign missing metadata for true_class.",
+      "gapReason": "Missing purpose, retention, department, encryption",
+      "missingAttributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ]
+    }
+  }
+}

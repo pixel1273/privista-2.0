@@ -73,10 +73,10 @@ export default function Sidebar() {
                     {item.badge && (
                       <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full flex items-center gap-1 ${
                         isActive 
-                          ? 'bg-blue-700/80 text-blue-100' 
-                          : 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                          ? 'bg-red-700/80 text-red-100' 
+                          : 'bg-red-500/20 text-red-300 border border-red-500/30'
                       }`}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse"></span>
                         {item.badge}
                       </span>
                     )}
@@ -84,8 +84,8 @@ export default function Sidebar() {
                     {item.badgeCount && (
                       <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full ${
                         isActive 
-                          ? 'bg-blue-700/80 text-white' 
-                          : 'bg-slate-800 text-slate-300 border border-slate-700 group-hover:bg-slate-700'
+                          ? 'bg-red-700/80 text-white' 
+                          : 'bg-red-500/20 text-red-300 border border-red-500/30'
                       }`}>
                         {item.badgeCount}
                       </span>
@@ -121,7 +121,7 @@ export default function Sidebar() {
         <div className="flex items-center justify-between px-2 pt-1">
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <CheckCircle2 size={14} className="text-blue-400" />
-            <span>DPDP 2023 v1.2</span>
+            <span>PS-019 Discovery</span>
           </div>
           <span className="text-[11px] text-slate-500 font-mono">v2.4.0</span>
         </div>

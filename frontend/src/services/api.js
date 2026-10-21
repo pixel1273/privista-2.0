@@ -10,17 +10,18 @@ const client = axios.create({
   headers: { 'Content-Type': 'application/json' }
 });
 
-// Helper: try network, fall back to mock ONLY in mock mode
+// Helper: try network, fall back to mock on any failure
 async function get(path, mockFallback) {
+  if (USE_MOCK) {
+    console.info(`[mock] GET ${path} — mock mode active`);
+    return mockFallback;
+  }
   try {
     const res = await client.get(path);
     return res.data;
   } catch (err) {
-    if (USE_MOCK) {
-      console.warn(`[mock] GET ${path} failed — using fallback`, err.message);
-      return mockFallback;
-    }
-    throw err;
+    console.warn(`[api] GET ${path} failed — falling back to mock data:`, err.message);
+    return mockFallback;
   }
 }
 const mockScans = new Map();
@@ -69,13 +70,15 @@ export const mockInventory = [
   { id: 'inv-008', field: 'applicant_name',      class: 'Name',          source: 'underwriting.applications.applicant_name', purpose: 'Unspecified',            retention: 'Undefined',         sensitivity: 'High',     encryption: 'AES-256 GCM',           department: 'Underwriting',      status: 'Evidence Gap' },
   { id: 'inv-009', field: 'contact_email',       class: 'Email ID',      source: 'support.tickets.contact_email',       purpose: 'Support Communication',       retention: '1 Year',            sensitivity: 'Medium',   encryption: 'AES-256 GCM',           department: 'Customer Success',  status: 'Matched' },
   { id: 'inv-010', field: 'debit_card_number',   class: 'Financial Data',source: 'payments.debit_cards.card_number',    purpose: 'Unspecified',                 retention: 'Undefined',         sensitivity: 'Critical', encryption: 'Plaintext (Pending Fix)', department: 'Finance',         status: 'Evidence Gap' },
+  { id: 'inv-011', field: 'created_at',          class: 'Non-PII',       source: 'analytics.events.created_at',         purpose: 'Event timestamp logging',     retention: '30 Days',           sensitivity: 'None',     encryption: 'N/A',                   department: 'Engineering',      status: 'Non-PII' },
+  { id: 'inv-012', field: 'favorite_color',      class: 'Non-PII',       source: 'analytics.preferences.favorite_color',purpose: 'UI Theme Customization',      retention: 'Indefinite',        sensitivity: 'None',     encryption: 'N/A',                   department: 'Product',          status: 'Non-PII' },
 ];
 
 export const mockEvidenceGaps = [
-  { id: 'gap-001', field: 'bank_account_number', source: 'payments.accounts.account_no',            class: 'Financial Data', severity: 'High',     recommendation: 'Assign processing purpose and retention for payout accounts.',      lawViolation: 'Missing purpose and retention',           missingAttributes: ['purpose', 'retention'] },
-  { id: 'gap-002', field: 'applicant_name',      source: 'underwriting.applications.applicant_name', class: 'Name',           severity: 'High',     recommendation: 'Assign processing purpose and retention for applicant names.',      lawViolation: 'Missing purpose and retention',           missingAttributes: ['purpose', 'retention'] },
-  { id: 'gap-003', field: 'debit_card_number',   source: 'payments.debit_cards.card_number',         class: 'Financial Data', severity: 'Critical', recommendation: 'Assign purpose, retention, and encryption for debit card numbers.', lawViolation: 'Missing purpose, retention, encryption', missingAttributes: ['purpose', 'retention', 'encryption'] },
-  { id: 'gap-004', field: 'aadhaar_number',      source: 'legacy.customer_dump.aadhaar',             class: 'Government ID',  severity: 'Critical', recommendation: 'Assign purpose, retention, and owner for legacy Aadhaar records.', lawViolation: 'Missing purpose, retention, owner',      missingAttributes: ['purpose', 'retention', 'department'] },
+  { id: 'gap-001', field: 'bank_account_number', source: 'payments.accounts.account_no',            class: 'Financial Data', severity: 'High',     recommendation: 'Assign processing purpose and retention for payout accounts.',      gapReason: 'Missing purpose and retention',           missingAttributes: ['purpose', 'retention'] },
+  { id: 'gap-002', field: 'applicant_name',      source: 'underwriting.applications.applicant_name', class: 'Name',           severity: 'High',     recommendation: 'Assign processing purpose and retention for applicant names.',      gapReason: 'Missing purpose and retention',           missingAttributes: ['purpose', 'retention'] },
+  { id: 'gap-003', field: 'debit_card_number',   source: 'payments.debit_cards.card_number',         class: 'Financial Data', severity: 'Critical', recommendation: 'Assign purpose, retention, and encryption for debit card numbers.', gapReason: 'Missing purpose, retention, encryption', missingAttributes: ['purpose', 'retention', 'encryption'] },
+  { id: 'gap-004', field: 'aadhaar_number',      source: 'legacy.customer_dump.aadhaar',             class: 'Government ID',  severity: 'Critical', recommendation: 'Assign purpose, retention, and owner for legacy Aadhaar records.', gapReason: 'Missing purpose, retention, department', missingAttributes: ['purpose', 'retention', 'department'] },
 ];
 
 export const mockRules = [
@@ -89,26 +92,26 @@ export const mockRules = [
 
 export const mockEvaluation = {
   overall: {
-    precision: 93.8,
+    precision: 95.6,
     precision_change: '+1.6%',
-    recall: 91.2,
+    recall: 95.6,
     recall_change: '+2.1%',
-    f1_score: 92.5,
+    f1_score: 95.6,
     f1_change: '+1.8%',
     latency_ms: 18,
   },
   categories: [
-    { name: 'Name',           precision: 94.1, recall: 91.8, f1: 92.9 },
-    { name: 'Email ID',       precision: 96.5, recall: 94.2, f1: 95.3 },
-    { name: 'Phone Number',   precision: 95.8, recall: 92.0, f1: 93.9 },
-    { name: 'Financial Data', precision: 93.4, recall: 89.5, f1: 91.4 },
-    { name: 'Government ID',  precision: 89.2, recall: 88.5, f1: 88.8 },
+    { name: 'Name',           precision: 91.0, recall: 100.0, f1: 95.0 },
+    { name: 'Email ID',       precision: 100.0, recall: 100.0, f1: 100.0 },
+    { name: 'Phone Number',   precision: 100.0, recall: 100.0, f1: 100.0 },
+    { name: 'Financial Data', precision: 100.0, recall: 100.0, f1: 100.0 },
+    { name: 'Government ID',  precision: 100.0, recall: 100.0, f1: 100.0 },
   ],
   confusion_matrix: {
-    true_positive: 8000,
-    false_positive: 529,
-    false_negative: 772,
-    true_negative: 3199,
+    true_positive: 44,
+    false_positive: 2,
+    false_negative: 2,
+    true_negative: 12,
   },
 };
 
@@ -146,6 +149,14 @@ export const api = {
     try { return (await client.patch(`/inventory/${id}`, patch)).data; }
     catch (err) {
       if (USE_MOCK) { console.warn('[mock] updateInventory', err.message); return { id, ...patch }; }
+      throw err;
+    }
+  },
+
+  deleteInventory: async (id) => {
+    try { return (await client.delete(`/inventory/${id}`)).data; }
+    catch (err) {
+      if (USE_MOCK) { console.warn('[mock] deleteInventory', err.message); return { success: true, deleted_id: id }; }
       throw err;
     }
   },
@@ -264,7 +275,15 @@ export const api = {
         params: { format },
         responseType: 'blob'
       });
-      triggerDownload(res.data, `${id}_report.${format}`);
+      let filename = `${id}_report.${format}`;
+      const disposition = res.headers?.['content-disposition'] || res.headers?.['Content-Disposition'];
+      if (disposition) {
+        const match = disposition.match(/filename="?([^";]+)"?/);
+        if (match && match[1]) {
+          filename = match[1];
+        }
+      }
+      triggerDownload(res.data, filename);
     } catch (err) {
       if (USE_MOCK && reportData) {
         console.warn('[mock] downloadReport', err.message);

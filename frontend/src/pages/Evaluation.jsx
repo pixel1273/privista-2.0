@@ -40,7 +40,7 @@ export default function Evaluation() {
           </span>
         </div>
         <p className="text-slate-500 text-sm mt-0.5">
-          Validation metrics and confusion matrices across 12,500 manually curated, multi-domain personal data records.
+          Validation metrics and confusion matrices across the manually labelled test set (50 ground-truth samples across 5 predefined data classes).
         </p>
       </div>
 
@@ -92,7 +92,7 @@ export default function Evaluation() {
               <h2 className="text-base font-bold text-slate-900">Per-Category Precision vs Recall</h2>
               <p className="text-xs text-slate-500">Benchmark results segregated by personal data class</p>
             </div>
-            <span className="text-xs text-slate-400 font-mono">12,500 Samples</span>
+            <span className="text-xs text-slate-400 font-mono">{totalPreds > 0 ? `${totalPreds} Samples` : '50 Samples'}</span>
           </div>
 
           <div className="h-72">
