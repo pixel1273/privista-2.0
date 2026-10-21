@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+﻿import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import {
@@ -62,8 +62,6 @@ export default function NewScan() {
   const [connStatus, setConnStatus] = useState(null); // null | 'success' | 'error'
 
   // Scan config state
-  const [scanMode, setScanMode] = useState('deep');
-  const [threshold, setThreshold] = useState(90);
   const [checklist, setChecklist] = useState({ purpose: true, retention: true, department: true, encryption: false });
 
   // Scanner execution state
@@ -138,8 +136,6 @@ export default function NewScan() {
       const { scanId } = await api.startScan({
         sourceType: sourceMode,
         sourceRef,
-        scanMode,
-        threshold,
         checklist: checklist,
       });
 
@@ -410,19 +406,7 @@ export default function NewScan() {
             )}
           </div>
 
-          {/* ── Step 3: Scanning Parameters & Ruleset ────────────────────────────
-               WHY IS THIS HERE?
-               • Scan Depth controls HOW MUCH of the data the engine reads:
-                 - Schema Only  → just column names (fast, coarse)
-                 - Deep Pattern + ML → reads cell values, runs NER + checksum algos (recommended)
-                 - Forensic Audit → every single row (thorough but slow)
-               • ML Confidence Threshold sets the minimum probability for the AI
-                 classifier to flag a field as PII — higher = fewer false positives.
-               • Regulatory Framework Checkers tell the engine WHICH compliance
-                 standard to map findings against (DPDP 2023, GDPR, PCI-DSS, HIPAA).
-               These three parameters directly shape the evidence inventory and the
-               gap report you'll see after the scan. ─────────────────────────────── -->
-          */}
+          {/* ── Step 3: Scanning Parameters & Ruleset ──────────────────────────── */}
           <div className="bg-white rounded-xl border border-slate-200 card-shadow p-5">
             <div className="flex items-start justify-between mb-1">
               <h2 className="text-base font-bold text-slate-900">3. Scanning Parameters &amp; Ruleset</h2>
@@ -432,64 +416,10 @@ export default function NewScan() {
               </span>
             </div>
             <p className="text-xs text-slate-500 mb-4">
-              Fine-tune detection depth, AI confidence level, and which regulatory frameworks to check against.
+              Select which regulatory framework attributes to check against.
             </p>
 
             <div className="space-y-5">
-              {/* Scan Mode */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
-                  Scan Depth
-                  <span className="ml-2 font-normal normal-case text-slate-400">— how much of the data the engine reads</span>
-                </label>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { id: 'shallow', title: 'Schema Only', desc: 'Column-name regex — fast, coarse detection' },
-                    { id: 'deep',    title: 'Deep Pattern + ML', desc: 'Cell-value inspection + NER + checksum algos' },
-                    { id: 'full',    title: 'Forensic Audit', desc: '100 % row sampling — thorough but slow' },
-                  ].map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => setScanMode(mode.id)}
-                      className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
-                        scanMode === mode.id
-                          ? 'border-blue-600 bg-blue-50 text-blue-900 font-semibold'
-                          : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                      }`}
-                    >
-                      <p className="text-xs font-bold">{mode.title}</p>
-                      <p className="text-[11px] text-slate-500 font-normal mt-0.5 leading-relaxed">{mode.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Confidence Threshold */}
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    ML Confidence Threshold
-                    <span className="ml-2 font-normal normal-case text-slate-400">— min probability to flag a field as PII</span>
-                  </label>
-                  <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                    {threshold}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="60"
-                  max="99"
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                  className="w-full accent-blue-600 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-slate-400 mt-1">
-                  <span>60% — High recall, more flags</span>
-                  <span>99% — High precision, zero false positives</span>
-                </div>
-              </div>
-
               {/* Configurable Evidence Checklist Attributes */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">

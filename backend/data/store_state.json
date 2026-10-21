@@ -153,19 +153,19 @@
       "confidence": 0.0,
       "missing_attributes": []
     },
-    "inv-037": {
-      "id": "inv-037",
-      "field": "account_token",
-      "class": "Financial Data",
-      "source": "payments.tokens.account_token",
-      "purpose": "Secure Tokenized Settlement",
-      "retention": "5 Years",
-      "sensitivity": "Critical",
-      "encryption": "Tokenized Vault",
-      "department": "Payments & Risk",
-      "status": "Matched",
-      "pii_type": "",
-      "confidence": 1.0,
+    "inv-011": {
+      "id": "inv-011",
+      "field": "created_at",
+      "class": "Non-PII",
+      "source": "analytics.events.created_at",
+      "purpose": "Event timestamp logging",
+      "retention": "30 Days",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "department": "Engineering",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
       "missing_attributes": []
     },
     "inv-012": {
@@ -184,6 +184,21 @@
         "encryption"
       ],
       "id": "inv-012"
+    },
+    "inv-037": {
+      "field": "geography_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-037"
     },
     "inv-013": {
       "field": "email",
@@ -312,9 +327,279 @@
         "encryption"
       ],
       "id": "inv-019"
+    },
+    "inv-021": {
+      "field": "id",
+      "class": "Unknown",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": null,
+      "retention": null,
+      "department": null,
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Evidence Gap",
+      "pii_type": "DATE_TIME",
+      "confidence": 0.85,
+      "missing_attributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ],
+      "id": "inv-021"
+    },
+    "inv-022": {
+      "field": "first_name",
+      "class": "Name",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": null,
+      "retention": null,
+      "department": null,
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Evidence Gap",
+      "pii_type": "PERSON",
+      "confidence": 0.85,
+      "missing_attributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ],
+      "id": "inv-022"
+    },
+    "inv-023": {
+      "field": "last_name",
+      "class": "Name",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": null,
+      "retention": null,
+      "department": null,
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Evidence Gap",
+      "pii_type": "PERSON",
+      "confidence": 0.85,
+      "missing_attributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ],
+      "id": "inv-023"
+    },
+    "inv-024": {
+      "field": "email",
+      "class": "Email ID",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "Account Notifications",
+      "retention": "2 Years",
+      "department": "Marketing",
+      "sensitivity": "Medium",
+      "encryption": "AES-256 GCM",
+      "status": "Matched",
+      "pii_type": "EMAIL_ADDRESS",
+      "confidence": 1.0,
+      "missing_attributes": [
+        "encryption"
+      ],
+      "id": "inv-024"
+    },
+    "inv-025": {
+      "field": "gender",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-025"
+    },
+    "inv-026": {
+      "field": "part_time_job",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-026"
+    },
+    "inv-027": {
+      "field": "absence_days",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-027"
+    },
+    "inv-028": {
+      "field": "extracurricular_activities",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-028"
+    },
+    "inv-029": {
+      "field": "weekly_self_study_hours",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-029"
+    },
+    "inv-030": {
+      "field": "career_aspiration",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-030"
+    },
+    "inv-031": {
+      "field": "math_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-031"
+    },
+    "inv-032": {
+      "field": "history_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-032"
+    },
+    "inv-033": {
+      "field": "physics_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-033"
+    },
+    "inv-034": {
+      "field": "chemistry_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-034"
+    },
+    "inv-035": {
+      "field": "biology_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-035"
+    },
+    "inv-036": {
+      "field": "english_score",
+      "class": "Non-PII",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "purpose": "N/A",
+      "retention": "N/A",
+      "department": "N/A",
+      "sensitivity": "None",
+      "encryption": "N/A",
+      "status": "Non-PII",
+      "pii_type": "NONE",
+      "confidence": 0.0,
+      "missing_attributes": [],
+      "id": "inv-036"
     }
   },
   "evidence_gaps": {
+    "gap-001": {
+      "id": "gap-001",
+      "field": "bank_account_number",
+      "source": "payments.accounts.account_no",
+      "class": "Financial Data",
+      "severity": "High",
+      "recommendation": "Assign processing purpose and retention for payout accounts.",
+      "gapReason": "Missing purpose and retention",
+      "missingAttributes": [
+        "purpose",
+        "retention"
+      ]
+    },
     "gap-002": {
       "id": "gap-002",
       "field": "applicant_name",
@@ -326,6 +611,21 @@
       "missingAttributes": [
         "purpose",
         "retention"
+      ]
+    },
+    "gap-003": {
+      "id": "gap-003",
+      "field": "true_class",
+      "source": "data/uploads/f05961f2-15df-4edf-8100-6e89aef348ab.csv",
+      "class": "Name",
+      "severity": "High",
+      "recommendation": "Assign missing metadata for true_class.",
+      "gapReason": "Missing purpose, retention, department, encryption",
+      "missingAttributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
       ]
     },
     "gap-004": {
@@ -343,13 +643,43 @@
         "encryption"
       ]
     },
-    "gap-003": {
-      "id": "gap-003",
-      "field": "true_class",
-      "source": "data/uploads/f05961f2-15df-4edf-8100-6e89aef348ab.csv",
+    "gap-005": {
+      "id": "gap-005",
+      "field": "id",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "class": "Unknown",
+      "severity": "High",
+      "recommendation": "Assign missing metadata for id.",
+      "gapReason": "Missing purpose, retention, department, encryption",
+      "missingAttributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ]
+    },
+    "gap-006": {
+      "id": "gap-006",
+      "field": "first_name",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
       "class": "Name",
       "severity": "High",
-      "recommendation": "Assign missing metadata for true_class.",
+      "recommendation": "Assign missing metadata for first_name.",
+      "gapReason": "Missing purpose, retention, department, encryption",
+      "missingAttributes": [
+        "purpose",
+        "retention",
+        "department",
+        "encryption"
+      ]
+    },
+    "gap-007": {
+      "id": "gap-007",
+      "field": "last_name",
+      "source": "data/uploads/d74b2d72-8fe0-447e-8b84-3f2076e56b70.csv",
+      "class": "Name",
+      "severity": "High",
+      "recommendation": "Assign missing metadata for last_name.",
       "gapReason": "Missing purpose, retention, department, encryption",
       "missingAttributes": [
         "purpose",
