@@ -1,15 +1,15 @@
-// src/services/api.js
+
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api';
 
 const client = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 120000, // evaluation and PDF generation can take a few seconds
+  timeout: 120000, 
   headers: { 'Content-Type': 'application/json' },
 });
 
-/** Human-readable error message from an axios error. */
+
 export function errorMessage(err) {
   if (!err) return 'Unknown error';
   if (err.code === 'ERR_NETWORK') {
@@ -34,7 +34,7 @@ function triggerDownload(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-/** Display helper: null / empty metadata renders as a dash. */
+
 export const display = (v, fallback = '—') => (v === null || v === undefined || v === '' ? fallback : v);
 
 export const api = {

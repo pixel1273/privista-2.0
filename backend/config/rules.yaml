@@ -1,28 +1,17 @@
-# PriVista detection rules — the single source of truth for what the scanner detects.
-#
-# engine:
-#   regex    -> registered as a Presidio PatternRecognizer built from `patterns`
-#   presidio -> uses Presidio's built-in recognizer for `entity` (NER / validated patterns)
-#
-# Scoring: each pattern has a base `score`. If a column name contains one of the
-# `context` words, Presidio boosts the score. A sample value counts as a match
-# only when its final score >= `min_score`.
-#
-# Rules can be toggled / added at runtime from the Detection Rules page; those
-# changes are stored in data/rules_state.json and layered on top of this file.
+
 
 settings:
-  sample_size: 30          # unique non-null values sampled per column
-  min_match_ratio: 0.3     # share of sampled values that must match for a column to be flagged
-  column_name_hints: true  # flag a column as a low-confidence candidate if only its name matches
-
+  sample_size: 30         
+  min_match_ratio: 0.3     
+  column_name_hints: true  
 rules:
   - id: IN_AADHAAR
     name: Aadhaar Number
     entity: IN_AADHAAR
     data_class: Government ID
     engine: regex
-    algorithm: Regex (12 digits, 4-4-4 grouping) + context
+    algorithm: Regex (12 digits, 4-4-4 grouping) + Verhoeff checksum + context
+    validator: aadhaar     # matches failing the Verhoeff check digit are discarded
     patterns:
       - name: aadhaar_grouped
         regex: "\\b[2-9][0-9]{3}[\\s-][0-9]{4}[\\s-][0-9]{4}\\b"
@@ -32,6 +21,7 @@ rules:
         score: 0.3
     context: [aadhaar, aadhar, uidai, uid]
     column_keywords: [aadhaar, aadhar, uidai]
+    negative_column_keywords: [invoice, inv, order, txn, transaction, serial, tracking, ticket, barcode, isbn, imei, receipt, booking, pnr, batch]
     min_score: 0.5
     enabled: true
 
@@ -47,6 +37,7 @@ rules:
         score: 0.85
     context: [pan, tax, income, permanent]
     column_keywords: [pan]
+    negative_column_keywords: [sku, product, item, part, model, serial, batch, lot, voucher, coupon, promo, order, invoice, booking, pnr, ticket, code]
     min_score: 0.5
     enabled: true
 
@@ -67,13 +58,17 @@ rules:
     entity: IN_PHONE_NUMBER
     data_class: Phone Number
     engine: regex
-    algorithm: Regex (+91 / 0 prefix, 10 digits starting 6-9)
+    algorithm: Regex (+91 / 0 prefix, 10 digits starting 6-9; 5-5 or 3-3-4 grouping)
     patterns:
       - name: in_mobile
-        regex: "(?<![0-9])(?:\\+91[\\s-]?|0)?[6-9][0-9]{9}(?![0-9])"
+        regex: "(?<![0-9])(?:\\+91[\\s-]?|0)?[6-9][0-9]{4}[\\s-]?[0-9]{5}(?![0-9])"
+        score: 0.85
+      - name: in_mobile_3_3_4
+        regex: "(?<![0-9])(?:\\+91[\\s-]?|0)?[6-9][0-9]{2}[\\s-][0-9]{3}[\\s-][0-9]{4}(?![0-9])"
         score: 0.85
     context: [phone, mobile, contact, cell, tel]
     column_keywords: [phone, mobile, cell, telephone, msisdn]
+    negative_column_keywords: [order, invoice, inv, txn, transaction, sku, serial, tracking, ticket, awb, barcode, isbn, imei, voucher, coupon, receipt, booking, pnr, batch, lot]
     min_score: 0.5
     enabled: true
 
@@ -86,6 +81,7 @@ rules:
     display_pattern: "libphonenumber"
     context: [phone, mobile, contact, cell, tel]
     column_keywords: []
+    negative_column_keywords: [order, invoice, inv, txn, transaction, sku, serial, tracking, ticket, awb, barcode, isbn, imei, voucher, coupon, receipt, booking, pnr, batch, lot]
     min_score: 0.5
     enabled: true
 
@@ -98,6 +94,39 @@ rules:
     display_pattern: "[0-9]{13,19} (Luhn-valid)"
     context: [card, credit, debit, visa, mastercard]
     column_keywords: [card]
+    negative_column_keywords: [order, invoice, sku, serial, tracking, awb, barcode, isbn, imei]
+    min_score: 0.5
+    enabled: true
+
+  - id: IN_RUPAY_CARD
+    name: RuPay Card Number
+    entity: IN_RUPAY_CARD
+    data_class: Financial Data
+    engine: regex
+    algorithm: Regex (RuPay prefixes 60/65/81/82/508) + Luhn checksum
+    validator: luhn
+    patterns:
+      - name: rupay
+        regex: "\\b(?:508[5-9]|60[0-9]{2}|65[0-9]{2}|81[0-9]{2}|82[0-9]{2})(?:[\\s-]?[0-9]{4}){3}\\b"
+        score: 0.85
+    context: [card, rupay, debit, credit]
+    column_keywords: [card, rupay]
+    negative_column_keywords: [order, invoice, sku, serial, tracking, awb, barcode, isbn, imei]
+    min_score: 0.5
+    enabled: true
+
+  - id: MASKED_CARD
+    name: Masked Card Number
+    entity: MASKED_CARD
+    data_class: Financial Data
+    engine: regex
+    algorithm: Regex (masked card, last 4 digits visible)
+    patterns:
+      - name: masked_card
+        regex: "(?<![0-9A-Za-z])(?:[Xx*•]{4}[\\s-]?){3}[0-9]{4}(?![0-9])"
+        score: 0.85
+    context: [card, credit, debit]
+    column_keywords: []
     min_score: 0.5
     enabled: true
 
@@ -113,6 +142,7 @@ rules:
         score: 0.3
     context: [account, acct, bank, ifsc, savings, iban]
     column_keywords: [account, acct, iban]
+    negative_column_keywords: [order, invoice, sku, serial, tracking, awb, barcode, isbn, imei]
     min_score: 0.5
     enabled: true
 
@@ -121,9 +151,11 @@ rules:
     entity: PERSON
     data_class: Name
     engine: presidio
-    algorithm: spaCy NER (en_core_web_lg)
+    algorithm: spaCy NER (en_core_web_lg) + plausibility check (no digits / masks)
+    validator: person_name
     display_pattern: "NER: PERSON"
     context: []
     column_keywords: [name, firstname, lastname, surname, fullname]
+    negative_column_keywords: [plan, product, item, city, state, country, district, category, status, type, brand, file, model, colour, color, sku, course, scheme, package, tier, street, area, locality, village]
     min_score: 0.5
     enabled: true

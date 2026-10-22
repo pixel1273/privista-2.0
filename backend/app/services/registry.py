@@ -1,15 +1,4 @@
-# app/services/registry.py
-"""
-Declared-metadata registry.
 
-Links a discovered field to declared purpose / retention / owner metadata.
-Two layers, both matched by exact (source, field):
-  1. config/metadata_registry.yaml   - declarations provided by the organisation
-  2. data/declared_metadata.json     - declarations recorded by reviewers in the UI
-
-The registry never infers metadata from field names; an undeclared field stays
-undeclared and is reported as an evidence gap.
-"""
 import json
 import threading
 from typing import Any, Dict, Optional

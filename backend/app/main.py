@@ -1,4 +1,4 @@
-# app/main.py
+
 import os
 
 from fastapi import FastAPI
@@ -12,8 +12,7 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# The API has no authentication: it is intended for local / demo use on synthetic data.
-# Restrict browser access to the local frontend by default (override with PRIVISTA_CORS_ORIGINS).
+
 origins = os.getenv("PRIVISTA_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 app.add_middleware(
     CORSMiddleware,

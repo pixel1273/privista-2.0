@@ -1,6 +1,4 @@
-# The 5 predefined personal-data classes (PS-019).
-# `sensitivity` is a technical handling tier used to rank evidence gaps.
-# It is NOT a legal classification.
+
 data_classes:
   Name:
     sensitivity: High

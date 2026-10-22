@@ -1,15 +1,4 @@
-# Declared metadata registry (synthetic).
-# Discovered fields are linked to these declarations by exact (source, field) match.
-#
-#   SQL source  = "<database>.<table>"   e.g. sample.customers
-#   CSV source  = "<file name>"          e.g. large_test_set.csv
-#
-# Fields with no declaration, or a declaration missing a checklist attribute,
-# are flagged as Evidence Gaps. Gaps resolved in the UI are saved separately in
-# data/declared_metadata.json and are applied on top of this file.
-#
-# Deliberately incomplete so the demo shows real gaps
-# (e.g. payments.account_number and customers.address have no declaration).
+
 declarations:
   - source: sample.customers
     field: full_name
@@ -33,7 +22,6 @@ declarations:
   - source: sample.customers
     field: pan
     purpose: Tax Reporting
-    # retention intentionally not declared -> evidence gap
     owner: Finance
   - source: sample.payments
     field: credit_card

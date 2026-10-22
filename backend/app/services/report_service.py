@@ -1,8 +1,4 @@
-# app/services/report_service.py
-"""
-Report catalog and JSON / PDF generation. All figures are computed from the live
-evidence store; nothing is hard-coded.
-"""
+
 import io
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -51,7 +47,7 @@ CATALOG = [
     {"id": "rep-003", "title": "Detection Rules Configuration",
      "summary": "Snapshot of configured detection rules, thresholds and enabled state."},
     {"id": "rep-004", "title": "Detector Evaluation Report",
-     "summary": "Per-class precision, recall and F1 on the manually labelled test set."},
+     "summary": "Per-class precision, recall and F1 on the labelled test datasets."},
 ]
 
 
@@ -301,7 +297,8 @@ def generate_pdf_report(report: Dict[str, Any]) -> bytes:
         heading("Detector Evaluation (Per-Class Precision / Recall)")
         o = ev["overall"]
         story.append(Paragraph(
-            f"Dataset: {_txt(ev['dataset'])} ({ev['samples']} manually labelled samples). Micro precision {o['precision']}%, "
+            f"Datasets: {_txt(ev['dataset'])} ({len((ev.get('column_level') or {}).get('columns', []))} labelled columns, "
+            f"{ev['samples']} sampled values). Micro precision {o['precision']}%, "
             f"recall {o['recall']}%, F1 {o['f1_score']}%; accuracy {o['accuracy']}%.", body))
         story.append(Spacer(1, 6))
         story.append(grid([["Class", "Precision", "Recall", "F1", "Support", "TP", "FP", "FN"]] +

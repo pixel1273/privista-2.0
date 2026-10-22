@@ -55,9 +55,12 @@ export default function Evaluation() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Detector Evaluation</h1>
           <p className="text-slate-500 text-sm mt-0.5">
-            Per-class precision and recall of the current rule set on the manually labelled test set
-            {data ? ` (${data.dataset}, ${data.samples} samples, evaluated ${data.evaluated_at})` : ''}.
+            Per-class precision and recall of the current rule set on the labelled test datasets
+            {data ? ` (${data.dataset}; ${data.column_level?.columns.length ?? 0} labelled columns, ${data.samples} sampled values; evaluated ${data.evaluated_at})` : ''}.
           </p>
+          {data?.skipped?.length > 0 && (
+            <p className="text-xs text-amber-700 mt-1">Skipped: {data.skipped.join('; ')}</p>
+          )}
         </div>
         <button type="button" onClick={() => load(true)} disabled={loading}
           className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50">
@@ -66,7 +69,7 @@ export default function Evaluation() {
       </div>
 
       <ErrorBanner message={error} onRetry={() => load(true)} />
-      {!data && !error && <p className="text-sm text-slate-500">Running the detector on the labelled test set…</p>}
+      {!data && !error && <p className="text-sm text-slate-500">Running the detector on the labelled test datasets…</p>}
 
       {data && (
         <>
@@ -80,7 +83,7 @@ export default function Evaluation() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow lg:col-span-2">
               <h2 className="text-base font-bold text-slate-900">Per-Class Precision / Recall / F1</h2>
-              <p className="text-xs text-slate-500 mb-4">Non-PII control rows are negatives: predicting a class for them is a false positive.</p>
+              <p className="text-xs text-slate-500 mb-4">Each sampled value is scored against its column's true class. Values in Non-PII columns are negatives: predicting a class for them is a false positive.</p>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.categories} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -158,24 +161,40 @@ export default function Evaluation() {
             <div className="bg-white p-6 rounded-xl border border-slate-200 card-shadow">
               <h2 className="text-base font-bold text-slate-900 mb-1">Misclassified Samples</h2>
               <p className="text-xs text-slate-500 mb-3">Synthetic test values the detector got wrong, for rule tuning.</p>
+              {data.subsets?.length > 0 && (
+                <ul className="text-xs text-slate-600 mb-3 space-y-0.5">
+                  {data.subsets.map((s) => (
+                    <li key={s.dataset}>
+                      <span className="font-mono">{s.dataset}</span>: {s.columns} columns ({s.column_accuracy}% correct), {s.samples} values, precision {s.micro.precision}%, recall {s.micro.recall}%
+                    </li>
+                  ))}
+                </ul>
+              )}
               {data.errors.length === 0 ? (
                 <p className="text-xs text-emerald-700">No misclassified samples.</p>
               ) : (
-                <table className="w-full text-xs text-left">
-                  <thead className="text-slate-500 uppercase border-b border-slate-200">
-                    <tr><th className="py-2 pr-3">Value</th><th className="py-2 pr-3">True</th><th className="py-2 pr-3">Predicted</th><th className="py-2">Rule</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.errors.map((e, i) => (
-                      <tr key={i}>
-                        <td className="py-2 pr-3 font-mono">{e.value}</td>
-                        <td className="py-2 pr-3">{e.true}</td>
-                        <td className="py-2 pr-3 text-red-700 font-semibold">{e.predicted}</td>
-                        <td className="py-2 text-slate-500">{e.rule ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <>
+                  {data.errors_total > data.errors.length && (
+                    <p className="text-[11px] text-slate-500 mb-2">Showing {data.errors.length} of {data.errors_total} misclassified values.</p>
+                  )}
+                  <div className="max-h-96 overflow-y-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="text-slate-500 uppercase border-b border-slate-200 sticky top-0 bg-white">
+                        <tr><th className="py-2 pr-3">Value</th><th className="py-2 pr-3">Dataset / Column</th><th className="py-2 pr-3">True</th><th className="py-2">Predicted</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {data.errors.map((e, i) => (
+                          <tr key={i}>
+                            <td className="py-2 pr-3 font-mono">{e.value}</td>
+                            <td className="py-2 pr-3 font-mono text-slate-500">{e.dataset}<br />{e.column}</td>
+                            <td className="py-2 pr-3">{e.true}</td>
+                            <td className="py-2 text-red-700 font-semibold">{e.predicted}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
 
@@ -185,15 +204,21 @@ export default function Evaluation() {
                 <p className="text-xs text-slate-500 mb-3">{col.dataset} · {col.accuracy}% of columns classified correctly (same code path as the scanner).</p>
                 <table className="w-full text-xs text-left">
                   <thead className="text-slate-500 uppercase border-b border-slate-200">
-                    <tr><th className="py-2 pr-3">Column</th><th className="py-2 pr-3">True</th><th className="py-2 pr-3">Predicted</th><th className="py-2 pr-3">Matched</th><th className="py-2" /></tr>
+                    <tr><th className="py-2 pr-3">Column</th><th className="py-2 pr-3">True</th><th className="py-2 pr-3">Predicted</th><th className="py-2 pr-3">Matched</th><th className="py-2 pr-3">Values OK</th><th className="py-2" /></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {col.columns.map((c) => (
-                      <tr key={c.column}>
-                        <td className="py-2 pr-3 font-mono">{c.column}</td>
+                    {col.columns.map((c, i) => (
+                      <tr key={`${c.dataset}::${c.column}`}>
+                        <td className="py-2 pr-3 font-mono">
+                          {(i === 0 || col.columns[i - 1].dataset !== c.dataset) && (
+                            <span className="block text-[10px] text-slate-400 normal-case">{c.dataset}</span>
+                          )}
+                          {c.column}
+                        </td>
                         <td className="py-2 pr-3">{c.true}</td>
                         <td className="py-2 pr-3">{c.predicted}</td>
                         <td className="py-2 pr-3">{c.match_ratio != null ? `${Math.round(c.match_ratio * 100)}%` : '—'}</td>
+                        <td className="py-2 pr-3">{c.values_tested != null ? `${c.values_correct}/${c.values_tested}` : '—'}</td>
                         <td className="py-2">
                           {c.correct ? <CheckCircle2 size={14} className="text-emerald-600" aria-label="correct" /> : <XCircle size={14} className="text-red-600" aria-label="incorrect" />}
                         </td>
@@ -201,6 +226,27 @@ export default function Evaluation() {
                     ))}
                   </tbody>
                 </table>
+                {col.categories && (
+                  <>
+                    <h3 className="text-sm font-bold text-slate-900 mt-5 mb-2">Per-Class (column level)</h3>
+                    <table className="w-full text-xs text-left">
+                      <thead className="text-slate-500 uppercase border-b border-slate-200">
+                        <tr><th className="py-2 pr-3">Class</th><th className="py-2 pr-3">Precision</th><th className="py-2 pr-3">Recall</th><th className="py-2 pr-3">F1</th><th className="py-2">Columns</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {col.categories.map((c) => (
+                          <tr key={c.name}>
+                            <td className="py-2 pr-3 font-semibold text-slate-800">{c.name}</td>
+                            <td className="py-2 pr-3">{c.precision}%</td>
+                            <td className="py-2 pr-3">{c.recall}%</td>
+                            <td className="py-2 pr-3">{c.f1}%</td>
+                            <td className="py-2">{c.support}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                )}
               </div>
             )}
           </div>

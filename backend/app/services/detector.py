@@ -1,21 +1,9 @@
-# app/services/detector.py
-"""
-Rule-driven personal-data detector.
 
-Rules come from config/rules.yaml (plus runtime changes in data/rules_state.json).
-Only entities belonging to an *enabled* rule are analysed, and every entity maps to
-exactly one of the 5 predefined data classes, so nothing outside those classes can
-be reported as personal data.
-
-A column is flagged when at least `min_match_ratio` of its sampled values match a
-rule of the same data class. Every result carries the technical evidence behind it
-(rule, match ratio, sample counts, masked examples) for human review.
-"""
 import json
 import re
 import threading
 from collections import Counter
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import regex as regex_module
 from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
@@ -26,6 +14,7 @@ from app.core.config import (
     RULES_CONFIG,
     RULES_STATE_FILE,
 )
+from app.services.validators import VALIDATORS
 
 print("Loading Presidio NLP engine (spaCy en_core_web_lg)...")
 analyzer = AnalyzerEngine()
@@ -39,13 +28,13 @@ IDENTIFIER_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,40}$")
 CUSTOM_BASE_SCORE = 0.85
 
 
-# ─── Rule persistence ──────────────────────────────────────────────────────────
+
 
 def _load_state() -> Dict[str, Any]:
     if RULES_STATE_FILE.exists():
         try:
             return json.loads(RULES_STATE_FILE.read_text(encoding="utf-8"))
-        except Exception as e:  # corrupt state should not stop the app
+        except Exception as e: 
             print(f"Warning: could not read {RULES_STATE_FILE.name}: {e}")
     return {}
 
@@ -59,6 +48,21 @@ def _save_state() -> None:
     RULES_STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
+class ValidatedPatternRecognizer(PatternRecognizer):
+    """PatternRecognizer that discards regex matches failing a checksum validator.
+
+    Valid matches keep the pattern's own score (so weak patterns still need column
+    context); invalid matches are dropped by Presidio.
+    """
+
+    def __init__(self, validator, **kwargs):
+        self._validator = validator
+        super().__init__(**kwargs)
+
+    def invalidate_result(self, pattern_text: str) -> Optional[bool]:
+        return not self._validator(pattern_text)
+
+
 def _recognizer_name(rule: Dict[str, Any]) -> str:
     return f"privista_{rule['id']}"
 
@@ -70,16 +74,25 @@ def _register(rule: Dict[str, Any]) -> None:
             Pattern(name=p["name"], regex=p["regex"], score=float(p.get("score", CUSTOM_BASE_SCORE)))
             for p in rule["patterns"]
         ]
-        recognizer = PatternRecognizer(
+        kwargs = dict(
             supported_entity=rule["entity"],
             name=_recognizer_name(rule),
             patterns=patterns,
             context=rule.get("context") or None,
         )
+        validator = rule.get("validator")
+        if validator:
+            if validator not in VALIDATORS:
+                raise ValueError(f"unknown validator {validator!r} (known: {', '.join(VALIDATORS)})")
+            recognizer = ValidatedPatternRecognizer(VALIDATORS[validator], **kwargs)
+        else:
+            recognizer = PatternRecognizer(**kwargs)
         analyzer.registry.add_recognizer(recognizer)
         rule["available"] = True
     else:
-        # Built-in Presidio recognizer: apply our configured context words to it.
+        
+        if rule.get("validator") and rule["validator"] not in VALIDATORS:
+            raise ValueError(f"unknown validator {rule['validator']!r} (known: {', '.join(VALIDATORS)})")
         rule["available"] = rule["entity"] in _SUPPORTED_BUILTIN
         if rule["available"] and rule.get("context"):
             for rec in analyzer.registry.recognizers:
@@ -96,9 +109,11 @@ def _normalise(rule: Dict[str, Any], builtin: bool) -> Dict[str, Any]:
         "engine": rule.get("engine", "regex"),
         "algorithm": rule.get("algorithm", "Custom Regex Pattern"),
         "patterns": rule.get("patterns", []),
+        "validator": rule.get("validator"),
         "display_pattern": rule.get("display_pattern"),
         "context": [str(c).lower() for c in (rule.get("context") or [])],
         "column_keywords": [str(c).lower() for c in (rule.get("column_keywords") or [])],
+        "negative_column_keywords": [str(c).lower() for c in (rule.get("negative_column_keywords") or [])],
         "min_score": float(rule.get("min_score", 0.5)),
         "enabled": bool(rule.get("enabled", True)),
         "builtin": builtin,
@@ -135,7 +150,6 @@ _init_rules()
 print(f"Registered {len(_rules)} detection rules.")
 
 
-# ─── Rule management API ───────────────────────────────────────────────────────
 
 def rules_version() -> int:
     return _rules_version
@@ -159,8 +173,10 @@ def _to_public(rule: Dict[str, Any]) -> Dict[str, Any]:
         "engine": rule["engine"],
         "algorithm": rule["algorithm"],
         "pattern": pattern,
+        "validator": rule.get("validator"),
         "context": rule["context"],
         "columnKeywords": rule["column_keywords"],
+        "negativeColumnKeywords": rule["negative_column_keywords"],
         "confidenceThreshold": round(rule["min_score"] * 100),
         "enabled": rule["enabled"],
         "builtin": rule["builtin"],
@@ -200,7 +216,7 @@ def _split_words(value: Any) -> List[str]:
 
 
 def create_rule(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Validate and register a custom regex rule. Raises ValueError on bad input."""
+    
     name = str(payload.get("name", "")).strip()
     identifier = str(payload.get("identifier", "")).strip().upper()
     category = str(payload.get("category", "")).strip()
@@ -240,6 +256,7 @@ def create_rule(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "patterns": [{"name": identifier.lower(), "regex": pattern, "score": CUSTOM_BASE_SCORE}],
                 "context": _split_words(payload.get("context")),
                 "column_keywords": _split_words(payload.get("columnKeywords")),
+                "negative_column_keywords": _split_words(payload.get("negativeColumnKeywords")),
                 "min_score": threshold / 100.0,
                 "enabled": True,
             },
@@ -271,7 +288,7 @@ def delete_rule(rule_id: str) -> bool:
 
 
 def _active_rules() -> Dict[str, Dict[str, Any]]:
-    """entity -> rule, for enabled and available rules."""
+   
     with _lock:
         return {r["entity"]: dict(r) for r in _rules.values() if r["enabled"] and r.get("available")}
 
@@ -323,9 +340,36 @@ def sample_values(values: List[Any], n: int) -> List[str]:
     return out
 
 
+def _keyword_in_column(kw: str, tokens: set, joined: str) -> bool:
+    """Token match ('order_id' -> order), or prefix/suffix of a run-together name ('orderid')."""
+    if kw in tokens or kw == joined:
+        return True
+    return len(kw) >= 4 and (joined.startswith(kw) or joined.endswith(kw))
+
+
+def _excluded_entities(context: Optional[List[str]], active: Dict[str, Dict[str, Any]]) -> set:
+    """Entities whose rule lists a negative column keyword present in the column name
+    (e.g. a phone-shaped value in 'order_id' is an order number, not a phone)."""
+    if not context:
+        return set()
+    tokens, joined = set(context), "".join(context)
+    return {
+        entity for entity, rule in active.items()
+        if any(_keyword_in_column(kw, tokens, joined) for kw in rule.get("negative_column_keywords", []))
+    }
+
+
+def _passes(rule: Dict[str, Any], matched_text: str) -> bool:
+    """Validator post-filter (used for built-in Presidio rules such as PERSON)."""
+    name = rule.get("validator")
+    return not name or name not in VALIDATORS or VALIDATORS[name](matched_text)
+
+
 def analyze_text(text: str, context: Optional[List[str]] = None) -> List[Dict[str, Any]]:
     """Run all enabled rules on free text. Used by the rule sandbox."""
     active = _active_rules()
+    for entity in _excluded_entities(context, active):
+        del active[entity]
     if not text or not active:
         return []
     results = analyzer.analyze(
@@ -335,7 +379,7 @@ def analyze_text(text: str, context: Optional[List[str]] = None) -> List[Dict[st
     out = []
     for res in results:
         rule = active.get(res.entity_type)
-        if not rule or res.score < rule["min_score"]:
+        if not rule or res.score < rule["min_score"] or not _passes(rule, text[res.start:res.end]):
             continue
         out.append({
             "rule_id": rule["id"],
@@ -355,17 +399,28 @@ def analyze_text(text: str, context: Optional[List[str]] = None) -> List[Dict[st
 def _column_hint(column_name: str, active: Dict[str, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     tokens = set(column_tokens(column_name))
     joined = "".join(column_tokens(column_name))
+    excluded = _excluded_entities(column_tokens(column_name), active)
     for rule in active.values():
+        if rule["entity"] in excluded:  # e.g. 'plan_name' is not a person-name column
+            continue
         for kw in rule["column_keywords"]:
             if kw in tokens or kw == joined:
                 return rule
     return None
 
 
-def analyze_column(column_name: str, values: List[Any]) -> Optional[Dict[str, Any]]:
+def analyze_column(
+    column_name: str,
+    values: List[Any],
+    on_value: Optional[Callable[[str, Optional[str]], None]] = None,
+) -> Optional[Dict[str, Any]]:
     """
     Analyse sampled values of one column.
     Returns detection evidence for the dominant data class, or None if no rule matched.
+
+    on_value (optional, used by the evaluation): called once per sampled value with the
+    class that value would get if it were scanned on its own under this column name
+    (best-scoring match, else the column-name hint, else None).
     """
     active = _active_rules()
     if not active:
@@ -374,21 +429,29 @@ def analyze_column(column_name: str, values: List[Any]) -> Optional[Dict[str, An
     sample = sample_values(values, int(DETECTION_SETTINGS["sample_size"]))
     min_ratio = float(DETECTION_SETTINGS["min_match_ratio"])
     context = column_tokens(column_name)
+    value_rules = {e: r for e, r in active.items() if e not in _excluded_entities(context, active)}
+    hint_rule = _column_hint(column_name, active) if on_value and DETECTION_SETTINGS.get("column_name_hints") else None
 
     stats: Dict[str, Dict[str, Any]] = {}
-    for val in sample:
+    if on_value and not value_rules:
+        for val in sample:
+            on_value(val, hint_rule["data_class"] if hint_rule else None)
+    for val in sample if value_rules else []:
         results = analyzer.analyze(
-            text=val, language="en", entities=list(active.keys()),
+            text=val, language="en", entities=list(value_rules.keys()),
             context=context or None, return_decision_process=True,
         )
         best: Dict[str, Any] = {}
         for res in results:
-            rule = active.get(res.entity_type)
-            if not rule or res.score < rule["min_score"]:
+            rule = value_rules.get(res.entity_type)
+            if not rule or res.score < rule["min_score"] or not _passes(rule, val[res.start:res.end]):
                 continue
             cls = rule["data_class"]
             if cls not in best or res.score > best[cls].score:
                 best[cls] = res
+        if on_value:
+            top = max(best, key=lambda k: best[k].score) if best else None
+            on_value(val, top or (hint_rule["data_class"] if hint_rule else None))
         for cls, res in best.items():
             s = stats.setdefault(cls, {"hits": 0, "scores": [], "entities": Counter(), "examples": [], "boosted": 0})
             s["hits"] += 1
@@ -429,7 +492,7 @@ def analyze_column(column_name: str, values: List[Any]) -> Optional[Dict[str, An
             "masked_examples": s["examples"],
         }
 
-    # Fallback: the column name alone suggests personal data (low confidence candidate).
+   
     if DETECTION_SETTINGS.get("column_name_hints"):
         rule = _column_hint(column_name, active)
         if rule:

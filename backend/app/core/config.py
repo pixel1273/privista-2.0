@@ -13,8 +13,8 @@ RULES_FILE = CONFIG_DIR / "rules.yaml"
 CHECKLIST_FILE = CONFIG_DIR / "evidence_checklist.yaml"
 REGISTRY_FILE = CONFIG_DIR / "metadata_registry.yaml"
 
-LABELLED_TEST_SET = DATA_DIR / "labelled_test_set.csv"
-COLUMN_TEST_SET = DATA_DIR / "large_test_set.csv"
+# Evaluation answer key: dataset,column,true_class. Every dataset it names is a CSV in DATA_DIR
+# (currently large_test_set.csv and the two synthetic_kyc_payment_test_data files).
 COLUMN_GROUND_TRUTH = DATA_DIR / "ground_truth.csv"
 SAMPLE_DB = DATA_DIR / "sample.db"
 

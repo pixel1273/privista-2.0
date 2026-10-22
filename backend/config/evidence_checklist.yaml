@@ -1,7 +1,4 @@
-# Configurable evidence checklist.
-# Every discovered personal-data field is checked for these attributes.
-# `required: true` attributes are checked by default; each scan can override the
-# selection from the New Scan page. A missing required attribute = Evidence Gap.
+
 attributes:
   - key: purpose
     label: Declared Purpose

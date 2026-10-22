@@ -1,8 +1,4 @@
-# app/services/scanner.py
-"""
-CSV and SQL scanners. They read column samples, run the rule-driven detector and
-link each flagged field to declared metadata from the registry.
-"""
+
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Union
 

@@ -22,6 +22,26 @@ def generate_luhn_16():
     return "".join(map(str, digits))
 
 
+def verhoeff_check_digit(digits: str) -> int:
+    d = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],
+         [4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],
+         [8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]]
+    p = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],
+         [9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]]
+    inv = [0,4,3,2,1,5,6,7,8,9]
+    c = 0
+    for i, ch in enumerate(reversed(digits)):
+        c = d[c][p[(i + 1) % 8][int(ch)]]
+    return inv[c]
+
+
+def generate_aadhaar():
+    """12-digit Aadhaar (4-4-4) with a valid Verhoeff check digit."""
+    body = str(random.randint(2, 9)) + "".join(str(random.randint(0, 9)) for _ in range(10))
+    full = body + str(verhoeff_check_digit(body))
+    return f"{full[:4]} {full[4:8]} {full[8:]}"
+
+
 def generate_bank_account():
     length = random.choice([11, 12, 13, 14])
     first_digit = random.randint(1, 9)
@@ -103,7 +123,7 @@ def main():
         full_name = f"{first} {last}"
         email = f"{first.lower()}.{last.lower()}@example.com"
         phone = f"+91{random.choice(['6', '7', '8', '9'])}{''.join(str(random.randint(0, 9)) for _ in range(9))}"
-        aadhaar = f"{random.randint(2, 9)}{random.randint(0, 9)}{random.randint(0, 9)}{random.randint(0, 9)} {''.join(str(random.randint(0, 9)) for _ in range(4))} {''.join(str(random.randint(0, 9)) for _ in range(4))}"
+        aadhaar = generate_aadhaar()
         pan_letters = "".join(random.choices("ABCDEFGHIJKLMNOPQRSTUVWXYZ", k=5))
         pan_digits = "".join(random.choices("0123456789", k=4))
         pan_last = random.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ")

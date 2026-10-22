@@ -8,3 +8,4 @@ data/uploads/
 data/store_state*.json
 data/rules_state.json
 data/declared_metadata.json
+data/store_state.json

@@ -69,7 +69,7 @@ Build a tool that:
 |---|-------------|--------------------------|
 | 1 | Support CSV and one SQL database | ✅ CSV upload + SQLite / PostgreSQL / MySQL scanning |
 | 2 | Identify 5 predefined data classes | ✅ Name, Email, Phone, Financial, Government ID |
-| 3 | Use a small manually labelled test set for evaluation | ✅ `labelled_test_set.csv` (60 values) + column-level `ground_truth.csv` |
+| 3 | Use a small manually labelled test set for evaluation | ✅ 3 test CSVs (`large_test_set.csv` + 2 `synthetic_kyc_payment_test_data` files) with every column labelled in `ground_truth.csv` (32 columns) |
 | 4 | Detect candidate personal-data fields using configurable rules | ✅ YAML-driven rules + Presidio NLP + custom regex |
 | 5 | Link discovered fields to purpose and retention metadata | ✅ Metadata Registry with automated lookups |
 | 6 | Flag missing purpose or retention information | ✅ Evidence Gap tracker with severity ratings |
@@ -245,7 +245,7 @@ graph TB
 | **External Database Support** | PostgreSQL, MySQL |
 | **File Input** | CSV (`.csv`) |
 | **Configuration** | YAML (`.yaml`) |
-| **Test Data** | Manually labelled CSV (`labelled_test_set.csv`) |
+| **Test Data** | 3 test CSVs labelled per column in `ground_truth.csv` |
 | **Reports** | JSON export |
 
 ### NLP & Detection Stack
@@ -285,9 +285,10 @@ PriVista/
 │   │   └── evidence_checklist.yaml    # Required evidence attributes
 │   ├── data/
 │   │   ├── sample.db                  # Seeded SQLite database (20 customers, 15 payments)
-│   │   ├── labelled_test_set.csv      # 60 labelled test values (5 classes + Non-PII)
-│   │   ├── large_test_set.csv         # 100-row synthetic test CSV
-│   │   ├── ground_truth.csv           # Column-level ground truth labels
+│   │   ├── large_test_set.csv         # Evaluation dataset: 100 rows, 16 columns
+│   │   ├── synthetic_kyc_payment_test_data.csv      # Evaluation dataset: 50 rows, 8 columns
+│   │   ├── synthetic_kyc_payment_test_data (2).csv  # Evaluation dataset: 50 rows, 8 vague column names
+│   │   ├── ground_truth.csv           # Answer key: dataset,column,true_class
 │   │   └── uploads/                   # Uploaded CSV files (runtime)
 │   ├── scripts/
 │   │   └── seed_sql_demo.py           # SQLite database seeder script
@@ -520,14 +521,14 @@ The registry never infers metadata from field names. An undeclared field stays u
 
 ## 📈 Evaluation Engine
 
-The evaluation engine measures how well the detection pipeline classifies PII using a **manually labelled test set**.
+The evaluation engine measures how well the detection pipeline classifies PII on three labelled CSV datasets. The answer key is `data/ground_truth.csv`, which gives the true class of every column in each dataset.
 
 ### How It Works
 
 ```mermaid
 flowchart LR
-    A["labelled_test_set.csv<br/>60 samples with true labels"] --> B[Detector runs<br/>analyze_column on each row]
-    B --> C[Predicted labels generated]
+    A["3 test CSVs + ground_truth.csv<br/>32 labelled columns"] --> B[Detector runs<br/>analyze_column on each column]
+    B --> C[Predicted class per column<br/>and per sampled value]
     A --> D[True labels extracted]
     C --> E["sklearn metrics<br/>precision_recall_fscore_support"]
     D --> E
@@ -543,23 +544,27 @@ flowchart LR
 | **Precision** | TP / (TP + FP) | What % of detected PII is actually PII? |
 | **Recall** | TP / (TP + FN) | What % of actual PII was detected? |
 | **F1-Score** | 2 × (P × R) / (P + R) | Harmonic mean of precision and recall |
-| **PII vs Non-PII matrix** | TP, FP, FN, TN | Each sample counted once (60 total) |
+| **PII vs Non-PII matrix** | TP, FP, FN, TN | Each sampled value counted once (904 total) |
 | **Class confusion matrix** | 6×6 | True class vs predicted class, including Non-PII |
 
-Micro and macro averages are reported over the 5 classes. Non-PII control rows are negatives. A second, column-level check scans `large_test_set.csv` with the same code path as the scanner and compares it to `ground_truth.csv`. Results are cached and recomputed whenever a rule changes (or via **Re-run Evaluation**).
+Each labelled column is scanned once, with the same code path as the scanner (up to 30 unique values sampled per column):
 
-Current results with the default rules: micro precision 98.0%, recall 100%, F1 99.0%. The only error is `Amber Yellow` → Name (spaCy NER). Column-level accuracy is 7/7.
+- **Column level:** the column's predicted class against its true class (32 columns), with per-class precision and recall.
+- **Value level:** every sampled value against its column's true class (904 values). A value's prediction is the class it would get if scanned on its own under that column name. This feeds the score cards, per-class chart and confusion matrices.
 
-### Test Set Structure
+Micro and macro averages are reported over the 5 classes. Values in Non-PII columns are negatives. Results are cached and recomputed whenever a rule changes (or via **Re-run Evaluation**). Each dataset's score is also shown separately.
 
-| Data Class | Sample Count | Example Values |
-|------------|-------------|----------------|
-| Name | 10 | "Aarav Sharma", "Priya Patel" |
-| Email ID | 10 | "pfranklin@example.org" |
-| Phone Number | 10 | "+917796958304" |
-| Financial Data | 10 | "4483708590063174" |
-| Government ID | 10 | "2361 2400 3956", "GSWRI9171C" |
-| Non-PII (control) | 10 | "Ocean Blue", "Completed", "42" |
+Current results with the default rules: value-level micro precision 100%, recall 95.5%, F1 97.7%. Column-level accuracy is 31/32. The miss is the `atm` column in `synthetic_kyc_payment_test_data (2).csv`, which holds bank account numbers under a column name that gives no hint; a 9-18 digit number on its own is indistinguishable from an ID. One name value in its `text` column is also missed by spaCy.
+
+### Test Datasets
+
+| Dataset | Columns | What it covers |
+|---------|---------|----------------|
+| `large_test_set.csv` | 16 | All 5 classes, mixed phone/card formats, masked cards, and look-alike Non-PII columns (order IDs, invoice numbers, SKUs, cities, plan names) |
+| `synthetic_kyc_payment_test_data.csv` | 8 | KYC/payment records with clear column names: name, Aadhaar, PAN, bank account, debit/credit cards, plus Non-PII `Record_ID` and `IFSC_Code` |
+| `synthetic_kyc_payment_test_data (2).csv` | 8 | The same kinds of data under vague column names (`text`, `contact`, `identity`, `finance entry`, `atm`, `normal`, `later`), so detection must rely on the values |
+
+To add a dataset, put the CSV in `backend/data/` and add a `dataset,column,true_class` row for each of its columns to `ground_truth.csv`.
 
 ---
 
@@ -589,14 +594,18 @@ rules:
 
 | Rule | Entity | Class | Method |
 |------|--------|-------|--------|
-| Aadhaar Number | `IN_AADHAAR` | Government ID | Regex (4-4-4) + context |
+| Aadhaar Number | `IN_AADHAAR` | Government ID | Regex (4-4-4) + Verhoeff checksum + context |
 | PAN Card Number | `IN_PAN` | Government ID | Regex |
 | Email Address | `EMAIL_ADDRESS` | Email ID | Presidio + TLD validation |
-| Indian Mobile Number | `IN_PHONE_NUMBER` | Phone Number | Regex (+91/0, 6-9 start) |
+| Indian Mobile Number | `IN_PHONE_NUMBER` | Phone Number | Regex (+91/0, 6-9 start, 5-5 / 3-3-4 grouping) |
 | International Phone | `PHONE_NUMBER` | Phone Number | Presidio + libphonenumber |
 | Credit / Debit Card | `CREDIT_CARD` | Financial Data | Presidio + Luhn checksum |
+| RuPay Card Number | `IN_RUPAY_CARD` | Financial Data | Regex (60/65/81/82/508) + Luhn checksum |
+| Masked Card Number | `MASKED_CARD` | Financial Data | Regex (`XXXX-XXXX-XXXX-1234`) |
 | Bank Account Number | `IN_BANK_ACCOUNT` | Financial Data | Weak regex, needs column context |
-| Person Name | `PERSON` | Name | spaCy NER |
+| Person Name | `PERSON` | Name | spaCy NER + plausibility check (no digits / masks) |
+
+**Negative column keywords.** A rule can list `negative_column_keywords`. When the column name contains one, that rule is skipped for the column, so a phone-shaped `order_id`, a PAN-shaped `sku` or a `plan_name` column is not reported as personal data.
 
 **Column decision.** A column gets the class whose rules match the largest share of sampled values (ratio × mean score), provided at least `min_match_ratio` of the values match. Each finding records the rule, values matched / sampled, mean confidence, whether a column-name context boost applied, and **masked** sample values. Raw values are never stored.
 
@@ -776,9 +785,11 @@ Runtime state (gitignored): `data/store_state.json` (inventory and scan history)
 | File | Description |
 |------|-------------|
 | `data/sample.db` | Pre-seeded SQLite database with 3 tables: `customers` (20 rows), `payments` (15 rows), `system_logs` (25 rows) |
-| `data/labelled_test_set.csv` | 60 labelled values: 10 per PII class + 10 Non-PII controls. Used for value-level evaluation |
-| `data/large_test_set.csv` | 100-row synthetic CSV generated with Faker (Indian locale) |
-| `data/ground_truth.csv` | Column-level ground truth for `large_test_set.csv`. Used for the column-level evaluation check |
+| `data/large_test_set.csv` | 100-row synthetic CSV generated with Faker (Indian locale), 16 columns. Evaluation dataset |
+| `data/synthetic_kyc_payment_test_data.csv` | 50-row synthetic KYC/payment CSV, 8 columns. Evaluation dataset |
+| `data/synthetic_kyc_payment_test_data (2).csv` | 50-row synthetic KYC/payment CSV with vague column names, 8 columns. Evaluation dataset |
+| `data/ground_truth.csv` | Answer key (`dataset,column,true_class`) for all three evaluation datasets |
+| `data/labelled_test_set.csv`, `data/hard_cases_test_set.csv` | Earlier value-level test sets. Kept on disk but no longer used by the evaluation |
 | `scripts/seed_sql_demo.py` | Python script that creates and populates `sample.db` with realistic Indian PII data |
 | `tests/generate_test_data.py` | Faker-based generator for synthetic test datasets |
 

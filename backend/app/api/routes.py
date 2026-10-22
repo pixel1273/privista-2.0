@@ -1,4 +1,4 @@
-# app/api/routes.py
+
 import json
 import re
 import tempfile
@@ -35,7 +35,7 @@ CLASS_COLORS = {"Name": "#2563eb", "Email ID": "#0ea5e9", "Phone Number": "#10b9
                 "Financial Data": "#f59e0b", "Government ID": "#8b5cf6"}
 
 
-# ─── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _required_attrs(checklist: Dict[str, bool]) -> List[str]:
     if not checklist:
@@ -44,7 +44,7 @@ def _required_attrs(checklist: Dict[str, bool]) -> List[str]:
 
 
 def _sql_target(cfg: SQLConnection):
-    """Build a safe SQLAlchemy URL + a short label for the database."""
+    
     dialect = cfg.dialect.strip().lower()
     if dialect == "sqlite":
         raw = (cfg.dbName or "data/sample.db").strip()
@@ -101,7 +101,6 @@ def _record_history(scan_id: str, source: str, source_type: str, started: str, r
     return entry
 
 
-# ─── Configuration ─────────────────────────────────────────────────────────────
 
 @router.get("/config/checklist")
 def get_checklist():
@@ -278,7 +277,6 @@ def api_scan_sql(request: SQLScanRequest):
     return {"source": label, "evidence": [i for i in store.inventory.values() if i.get("scan_id") == scan_id]}
 
 
-# ─── Inventory ─────────────────────────────────────────────────────────────────
 
 @router.get("/inventory/")
 def list_inventory():
@@ -311,7 +309,7 @@ def update_inventory(item_id: str, patch: Dict[str, Any] = Body(...)):
 
 @router.delete("/inventory/{item_id}")
 def delete_inventory(item_id: str):
-    """Only Non-PII records can be deleted; personal-data evidence is kept for audit integrity."""
+   
     item = store.inventory.get(item_id)
     if not item:
         raise HTTPException(404, "Inventory item not found")
@@ -324,7 +322,6 @@ def delete_inventory(item_id: str):
 
 @router.post("/inventory/reset")
 def reset_inventory(confirm: bool = Query(False), include_declarations: bool = Query(False)):
-    """Clear the inventory and scan history (demo reset). Requires ?confirm=true."""
     if not confirm:
         raise HTTPException(400, "Pass ?confirm=true to reset the inventory")
     store.reset()
@@ -333,7 +330,7 @@ def reset_inventory(confirm: bool = Query(False), include_declarations: bool = Q
     return {"success": True}
 
 
-# ─── Evidence gaps (derived from inventory) ────────────────────────────────────
+
 
 @router.get("/evidence-gaps/")
 def list_gaps():
@@ -362,7 +359,6 @@ def resolve_gap(gap_id: str, payload: Dict[str, Any] = Body(...)):
             "stillMissing": item.get("missing_attributes", [])}
 
 
-# ─── Rules ─────────────────────────────────────────────────────────────────────
 
 @router.get("/rules/")
 def list_rules():
@@ -409,7 +405,7 @@ def delete_rule(rule_id: str):
     return {"success": True, "deleted_id": rule_id}
 
 
-# ─── Evaluation ────────────────────────────────────────────────────────────────
+
 
 @router.get("/evaluation/")
 def evaluation(refresh: bool = Query(False)):
@@ -427,7 +423,7 @@ def api_evaluate(request: EvaluationRequest):
                            [normalise_label(x) for x in request.predicted_labels])
 
 
-# ─── Dashboard ─────────────────────────────────────────────────────────────────
+
 
 @router.get("/dashboard/summary")
 def get_summary():
@@ -471,7 +467,7 @@ def get_charts():
     return {"pii_by_class": pii_by_class, "trend": trend}
 
 
-# ─── Reports ───────────────────────────────────────────────────────────────────
+
 
 @router.get("/reports/")
 def reports():

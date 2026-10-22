@@ -1,8 +1,12 @@
 import random
 import string
 from pathlib import Path
+import sys
 import pandas as pd
 from faker import Faker
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from app.services.validators import verhoeff_check_digit  # noqa: E402
 
 fake = Faker()
 
@@ -14,11 +18,10 @@ def generate_pan() -> str:
     return f"{letters1}{digits}{letter2}"
 
 def generate_aadhaar() -> str:
-    """Generates a synthetic 12-digit Indian Aadhaar with spaces."""
-    p1 = random.randint(2000, 9999)
-    p2 = random.randint(1000, 9999)
-    p3 = random.randint(1000, 9999)
-    return f"{p1} {p2} {p3}"
+    """Generates a synthetic 12-digit Indian Aadhaar (4-4-4) with a valid Verhoeff check digit."""
+    body = str(random.randint(2, 9)) + "".join(random.choices(string.digits, k=10))
+    d = body + str(verhoeff_check_digit(body))
+    return f"{d[:4]} {d[4:8]} {d[8:]}"
 
 def generate_phone() -> str:
     """Generates a synthetic Indian phone number with +91 country code."""

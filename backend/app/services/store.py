@@ -1,12 +1,4 @@
-# app/services/store.py
-"""
-Evidence store: the inventory of scanned fields plus scan history, persisted to
-data/store_state.json.
 
-Evidence gaps are *derived* from the inventory (any personal-data field missing a
-required checklist attribute), so the inventory and gap register can never drift
-apart.
-"""
 import json
 import shutil
 import threading
