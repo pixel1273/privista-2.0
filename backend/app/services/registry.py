@@ -1,9 +1,9 @@
 
-import json
 import threading
 from typing import Any, Dict, Optional
 
 from app.core.config import CHECKLIST_KEYS, DECLARED_METADATA_FILE, REGISTRY_CONFIG
+from app.services import storage
 
 _lock = threading.RLock()
 
@@ -29,11 +29,10 @@ _config_decl: Dict[str, Dict[str, Optional[str]]] = {
 
 
 def _load_reviewer_decl() -> Dict[str, Dict[str, Any]]:
-    if DECLARED_METADATA_FILE.exists():
-        try:
-            return json.loads(DECLARED_METADATA_FILE.read_text(encoding="utf-8"))
-        except Exception as e:
-            print(f"Warning: could not read {DECLARED_METADATA_FILE.name}: {e}")
+    try:
+        return storage.read_json(DECLARED_METADATA_FILE) or {}
+    except Exception as e:
+        print(f"Warning: could not read {DECLARED_METADATA_FILE.name}: {e}")
     return {}
 
 
@@ -73,12 +72,10 @@ def declare(source: str, field: str, meta: Dict[str, Any]) -> None:
                 merged.pop(kk, None)
         merged["source"], merged["field"] = source, field
         _reviewer_decl[k] = merged
-        DECLARED_METADATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-        DECLARED_METADATA_FILE.write_text(json.dumps(_reviewer_decl, indent=2), encoding="utf-8")
+        storage.write_json(DECLARED_METADATA_FILE, _reviewer_decl)
 
 
 def reset_reviewer_declarations() -> None:
     with _lock:
         _reviewer_decl.clear()
-        if DECLARED_METADATA_FILE.exists():
-            DECLARED_METADATA_FILE.unlink()
+        storage.delete_json(DECLARED_METADATA_FILE)

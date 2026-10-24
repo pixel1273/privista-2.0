@@ -14,6 +14,7 @@ from app.core.config import (
     RULES_CONFIG,
     RULES_STATE_FILE,
 )
+from app.services import storage
 from app.services.validators import VALIDATORS
 
 print("Loading Presidio NLP engine (spaCy en_core_web_lg)...")
@@ -31,11 +32,10 @@ CUSTOM_BASE_SCORE = 0.85
 
 
 def _load_state() -> Dict[str, Any]:
-    if RULES_STATE_FILE.exists():
-        try:
-            return json.loads(RULES_STATE_FILE.read_text(encoding="utf-8"))
-        except Exception as e: 
-            print(f"Warning: could not read {RULES_STATE_FILE.name}: {e}")
+    try:
+        return storage.read_json(RULES_STATE_FILE) or {}
+    except Exception as e:
+        print(f"Warning: could not read {RULES_STATE_FILE.name}: {e}")
     return {}
 
 
@@ -44,8 +44,7 @@ def _save_state() -> None:
         "enabled": {rid: r["enabled"] for rid, r in _rules.items()},
         "custom": [r for r in _rules.values() if not r.get("builtin")],
     }
-    RULES_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RULES_STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    storage.write_json(RULES_STATE_FILE, state)
 
 
 class ValidatedPatternRecognizer(PatternRecognizer):

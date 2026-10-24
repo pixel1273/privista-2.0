@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class SQLConnection(BaseModel):
-    dialect: str = "SQLite"          # SQLite | PostgreSQL | MySQL
+    dialect: str = "SQLite"          # SQLite 
     host: str = ""
     port: str = ""
     dbName: str = "data/sample.db"   # file path for SQLite, database name otherwise

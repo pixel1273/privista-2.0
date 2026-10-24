@@ -24,7 +24,7 @@ from app.core.config import (
     UPLOAD_DIR,
 )
 from app.models.schemas import EvaluationRequest, RuleTestRequest, ScanStartRequest, SQLConnection, SQLScanRequest
-from app.services import detector, registry, store
+from app.services import detector, registry, storage, store
 from app.services.evaluation import compute_metrics, get_evaluation, normalise_label
 from app.services.report_service import generate_pdf_report, get_report_data, list_reports
 from app.services.scanner import read_csv, scan_csv, scan_sql
@@ -139,7 +139,12 @@ async def upload_csv(file: UploadFile = File(...)):
     if df.shape[1] == 0:
         path.unlink(missing_ok=True)
         raise HTTPException(400, "CSV has no columns")
-    store.uploads[upload_id] = {"path": str(path), "filename": name}
+    try:
+        storage_key = storage.save_upload(upload_id, path)
+    except Exception as e:
+        path.unlink(missing_ok=True)
+        raise HTTPException(502, f"Could not store the file in Supabase: {e}")
+    store.uploads[upload_id] = {"path": str(path), "filename": name, "storage_key": storage_key}
     store.save_store()
     return {"scanId": upload_id, "uploadId": upload_id, "filename": name,
             "rowCount": int(len(df)), "columns": [str(c) for c in df.columns]}
@@ -180,11 +185,16 @@ def _run_scan_job(scan_id: str, req: ScanStartRequest):
         log(f"Active detection rules ({len(active)}): {', '.join(active)}", 10)
         if req.sourceType == "csv":
             up = store.uploads.get(str(req.sourceRef))
-            if not up or not Path(up["path"]).exists():
+            # After a redeploy the local copy is gone; fetch it back from Supabase Storage.
+            # Rebuild the path from UPLOAD_DIR because the stored absolute path may be from another host.
+            if not up:
+                raise ValueError("Uploaded file not found; please upload the CSV again")
+            local = UPLOAD_DIR / f"{req.sourceRef}.csv" if up.get("storage_key") else Path(up["path"])
+            if not storage.ensure_local(local, up.get("storage_key")):
                 raise ValueError("Uploaded file not found; please upload the CSV again")
             source_label = up["filename"]
             log(f"Reading CSV {source_label}", 15)
-            results = scan_csv(up["path"], source_label, required, log, scan_id)
+            results = scan_csv(local, source_label, required, log, scan_id)
         elif req.sourceType == "sql":
             cfg = SQLConnection(**(req.sourceRef or {}))
             url, label, schema, _ = _sql_target(cfg)
