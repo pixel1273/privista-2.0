@@ -143,7 +143,7 @@ async def upload_csv(file: UploadFile = File(...)):
         storage_key = storage.save_upload(upload_id, path)
     except Exception as e:
         path.unlink(missing_ok=True)
-        raise HTTPException(502, f"Could not store the file in Supabase: {e}")
+        raise HTTPException(502, f"Could not save the file to cloud storage: {e}")
     store.uploads[upload_id] = {"path": str(path), "filename": name, "storage_key": storage_key}
     store.save_store()
     return {"scanId": upload_id, "uploadId": upload_id, "filename": name,

@@ -1,7 +1,7 @@
 
 
 import os
-
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -28,3 +28,11 @@ app.include_router(api_router, prefix="/api")
 @app.get("/")
 def health_check():
     return {"status": "ok", "message": "PriVista backend is running"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    # Zoho Catalyst AppSail sets X_ZOHO_CATALYST_LISTEN_PORT; other hosts set PORT.
+    port = os.getenv("X_ZOHO_CATALYST_LISTEN_PORT") or os.getenv("PORT") or "8000"
+    uvicorn.run(app, host=os.getenv("HOST", "0.0.0.0"), port=int(port))

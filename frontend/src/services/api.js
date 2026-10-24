@@ -13,7 +13,7 @@ const client = axios.create({
 export function errorMessage(err) {
   if (!err) return 'Unknown error';
   if (err.code === 'ERR_NETWORK') {
-    return `Cannot reach the PriVista backend at ${API_BASE_URL}. Start it with "uvicorn app.main:app --port 8000" in /backend.`;
+    return `Cannot reach the PriVista . Start it with "uvicorn app.main:app --port 8000" in /backend.`;
   }
   const detail = err.response?.data?.detail;
   if (typeof detail === 'string') return detail;
