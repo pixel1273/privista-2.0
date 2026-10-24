@@ -201,7 +201,7 @@ export default function Inventory() {
                 <tr>
                   <td colSpan={8} className="px-6 py-12 text-center">
                     <p className="text-sm font-semibold text-slate-700">No fields scanned yet</p>
-                    <p className="text-xs text-slate-500 mt-1">Scan the bundled SQLite database or upload a CSV to build the inventory.</p>
+                    <p className="text-xs text-slate-500 mt-1">Connect a PostgreSQL or MySQL database or upload a CSV to build the inventory.</p>
                     <button type="button" onClick={() => navigate('/scan')} className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold cursor-pointer">
                       <Plus size={14} /> New Scan
                     </button>

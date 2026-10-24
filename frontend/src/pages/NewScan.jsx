@@ -8,12 +8,11 @@ import ErrorBanner from '../components/common/ErrorBanner';
 import StatusBadge from '../components/common/StatusBadge';
 
 const SOURCE_MODES = [
-  { id: 'sql', title: 'Connect SQL Database', subtitle: 'Bundled SQLite demo DB, or PostgreSQL / MySQL', icon: Database },
+  { id: 'sql', title: 'Connect SQL Database', subtitle: 'PostgreSQL or MySQL', icon: Database },
   { id: 'csv', title: 'Upload CSV File', subtitle: 'Scan a structured .csv export', icon: FileSpreadsheet },
 ];
 
 const DIALECT_DEFAULTS = {
-  SQLite: { port: '', dbName: 'data/sample.db', schema: '' },
   PostgreSQL: { port: '5432', dbName: '', schema: 'public' },
   MySQL: { port: '3306', dbName: '', schema: '' },
 };
@@ -30,7 +29,7 @@ export default function NewScan() {
   const [csvFile, setCsvFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
 
-  const [sqlConfig, setSqlConfig] = useState({ dialect: 'SQLite', host: '', username: '', password: '', ...DIALECT_DEFAULTS.SQLite });
+  const [sqlConfig, setSqlConfig] = useState({ dialect: 'PostgreSQL', host: '', username: '', password: '', ...DIALECT_DEFAULTS.PostgreSQL });
   const [showPassword, setShowPassword] = useState(false);
   const [isTestingConn, setIsTestingConn] = useState(false);
   const [conn, setConn] = useState(null); // { success, message, tables }

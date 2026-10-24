@@ -99,7 +99,7 @@ export default function Dashboard() {
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-blue-900">No scans yet</p>
-            <p className="text-xs text-blue-800 mt-0.5">Scan the bundled SQLite database (<code>data/sample.db</code>) or upload a CSV to populate the evidence inventory.</p>
+            <p className="text-xs text-blue-800 mt-0.5">Connect a PostgreSQL or MySQL database or upload a CSV to populate the evidence inventory.</p>
           </div>
           <button type="button" onClick={() => navigate('/scan')} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-semibold cursor-pointer">Run first scan</button>
         </div>
