@@ -26,8 +26,8 @@ class EvaluationRequest(BaseModel):
 
 
 class ScanStartRequest(BaseModel):
-    sourceType: str                   # "csv" | "sql"
-    sourceRef: Any                    # upload id (csv) or SQLConnection dict (sql)
+    sourceType: str                   # "csv" | "sql" | "sqlite"
+    sourceRef: Any                    # upload id (csv, sqlite) or SQLConnection dict (sql)
     checklist: Dict[str, bool] = {}
 
 

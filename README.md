@@ -673,8 +673,9 @@ rules:
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/scan/upload` | Upload a CSV (max 50 MB, validated); returns `uploadId` |
+| `POST` | `/api/scan/upload-sqlite` | Upload a SQLite file (`.db` / `.sqlite` / `.sqlite3`, max 50 MB, header checked); returns `uploadId` and table names. Scanned read-only |
 | `POST` | `/api/scan/test-connection` | Test SQLite / PostgreSQL / MySQL connectivity; lists tables |
-| `POST` | `/api/scan/start` | Start a background scan (`sourceType`: `csv` or `sql`, `checklist`) |
+| `POST` | `/api/scan/start` | Start a background scan (`sourceType`: `csv`, `sqlite` (uploaded file) or `sql`, `checklist`) |
 | `GET` | `/api/scan/{scanId}` | Poll status, progress, real per-table/column logs, summary |
 | `GET` | `/api/scan/{scanId}/results` | Records produced by that scan |
 | `GET` | `/api/scan/history` | Recent scans (feeds the dashboard trend and notifications) |
@@ -809,7 +810,7 @@ The frontend always talks to the real backend. If the backend is unreachable, ev
 
 ### 5. Demo Walkthrough
 
-1. **New Scan → SQLite → `data/sample.db` → Test Connection → Launch Scan.** 55 fields scanned: 23 personal-data candidates and 8 evidence gaps, e.g. `accounts.account_number` and `branch_visits.latitude` have no declaration, `customers.pan` has no retention, and `support_tickets.callback_number` has no purpose.
+1. **New Scan → Upload SQLite Database → choose `backend/data/sample.db` → Launch Scan.** 55 fields scanned: 23 personal-data candidates and 8 evidence gaps, e.g. `accounts.account_number` and `branch_visits.latitude` have no declaration, `customers.pan` has no retention, and `support_tickets.callback_number` has no purpose.
 2. **New Scan → Upload CSV → `data/synthetic/customers_kyc.csv`.** 3 gaps (`passport_no`, `driving_licence`, `permanent_address`). Enable *Data Owner* in the checklist to see how the configurable checklist creates extra gaps. `vague_columns.csv` shows an export with no metadata at all.
 3. **Evidence Gaps → Review & Add Metadata.** The declaration is saved to `data/declared_metadata.json`, so re-scanning the same source links it automatically.
 4. **Detection Rules →** disable a rule or add a custom one, then **Evaluation → Re-run** to see the per-class precision/recall change.

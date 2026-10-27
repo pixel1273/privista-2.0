@@ -72,6 +72,11 @@ export const api = {
     fd.append('file', file);
     return data(client.post('/scan/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } }));
   },
+  uploadSqlite: (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return data(client.post('/scan/upload-sqlite', fd, { headers: { 'Content-Type': 'multipart/form-data' } }));
+  },
   startScan:       (payload) => data(client.post('/scan/start', payload)),
   getScan:         (scanId) => data(client.get(`/scan/${scanId}`)),
   getScanResults:  (scanId) => data(client.get(`/scan/${scanId}/results`)),

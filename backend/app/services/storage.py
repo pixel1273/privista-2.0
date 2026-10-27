@@ -113,16 +113,17 @@ def delete(key: str) -> None:
 
 # ─── Uploaded CSVs ────────────────────────────────────────────────────────────
 
-def upload_key(upload_id: str) -> str:
-    return f"uploads/{upload_id}.csv"
+def upload_key(upload_id: str, ext: str = ".csv") -> str:
+    return f"uploads/{upload_id}{ext}"
 
 
-def save_upload(upload_id: str, local_path: Path) -> Optional[str]:
+def save_upload(upload_id: str, local_path: Path, ext: str = ".csv",
+                content_type: str = "text/csv") -> Optional[str]:
     """Copy a local upload to cloud storage. Returns the storage key, or None when running locally."""
     if not enabled():
         return None
-    key = upload_key(upload_id)
-    put_bytes(key, local_path.read_bytes(), "text/csv")
+    key = upload_key(upload_id, ext)
+    put_bytes(key, local_path.read_bytes(), content_type)
     return key
 
 
