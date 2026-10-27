@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import ErrorBanner from '../components/common/ErrorBanner';
 import StatusBadge from '../components/common/StatusBadge';
+import { NOT_PERSONAL } from '../constants';
 
 const SOURCE_MODES = [
   { id: 'sql', title: 'Connect SQL Database', subtitle: 'PostgreSQL or MySQL', icon: Database },
@@ -135,7 +136,7 @@ export default function NewScan() {
     setSummary(null); setResults([]); setProgress(0); setScanLogs([]); setCsvFile(null); setConn(null); setError(null);
   };
 
-  const piiResults = results.filter((r) => r.status !== 'Non-PII');
+  const piiResults = results.filter((r) => r.status !== NOT_PERSONAL);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
@@ -205,7 +206,7 @@ export default function NewScan() {
                     <>
                       <Upload size={28} className="text-blue-600" />
                       <p className="text-sm font-semibold text-slate-700">Drop your CSV here, or <span className="text-blue-600 underline">browse</span></p>
-                      <p className="text-xs text-slate-400">Tip: try <code>backend/data/large_test_set.csv</code></p>
+                      <p className="text-xs text-slate-400">Tip: try a file from <code>backend/data/synthetic/</code></p>
                     </>
                   )}
                 </div>

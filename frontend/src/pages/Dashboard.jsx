@@ -8,6 +8,7 @@ import { api, display, errorMessage } from '../services/api';
 import MetadataModal from '../components/common/MetadataModal';
 import ErrorBanner from '../components/common/ErrorBanner';
 import StatusBadge from '../components/common/StatusBadge';
+import { NOT_PERSONAL } from '../constants';
 
 const EMPTY_SUMMARY = {
   total_sources: 0, total_sources_sub: '—', pii_fields: 0, pii_change: 'No scans yet', metadata_matched: 0,
@@ -69,7 +70,7 @@ export default function Dashboard() {
     await load();
   };
 
-  const piiItems = inventory.filter((i) => i.status !== 'Non-PII');
+  const piiItems = inventory.filter((i) => i.status !== NOT_PERSONAL);
   const q = searchQuery.toLowerCase();
   const filteredInventory = piiItems.filter((i) => [i.field, i.class, i.source].join(' ').toLowerCase().includes(q));
   const totalPii = charts.pii_by_class.reduce((a, b) => a + b.value, 0);

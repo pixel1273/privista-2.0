@@ -31,8 +31,9 @@ from app.services.scanner import read_csv, scan_csv, scan_sql
 
 router = APIRouter()
 
-CLASS_COLORS = {"Name": "#2563eb", "Email ID": "#0ea5e9", "Phone Number": "#10b981",
-                "Financial Data": "#f59e0b", "Government ID": "#8b5cf6"}
+CLASS_COLORS = {"Personal identity": "#2563eb", "Contact information": "#0ea5e9",
+                "Government identifiers": "#8b5cf6", "Financial information": "#f59e0b",
+                "Location / address": "#10b981"}
 
 
 
@@ -123,14 +124,18 @@ async def upload_csv(file: UploadFile = File(...)):
     upload_id = str(uuid.uuid4())
     path = UPLOAD_DIR / f"{upload_id}.csv"
     size = 0
-    with open(path, "wb") as f:
-        while chunk := await file.read(1024 * 1024):
-            size += len(chunk)
-            if size > MAX_UPLOAD_BYTES:
-                f.close()
-                path.unlink(missing_ok=True)
-                raise HTTPException(413, "CSV exceeds the 50 MB limit")
-            f.write(chunk)
+    try:
+        with open(path, "wb") as f:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    f.close()
+                    path.unlink(missing_ok=True)
+                    raise HTTPException(413, "CSV exceeds the 50 MB limit")
+                f.write(chunk)
+    except OSError as e:
+        print(f"Error: could not write upload to {UPLOAD_DIR}: {e}")
+        raise HTTPException(500, f"Server could not write the uploaded file: {e}")
     try:
         df = read_csv(path, nrows=None)
     except Exception as e:
@@ -324,10 +329,10 @@ def delete_inventory(item_id: str):
     if not item:
         raise HTTPException(404, "Inventory item not found")
     if item.get("status") != NON_PII:
-        raise HTTPException(403, "Only Non-PII records can be deleted. Mark the field as Non-PII after review first.")
+        raise HTTPException(403, "Only 'Not personal data' records can be deleted. Mark the field as not personal data after review first.")
     del store.inventory[item_id]
     store.save_store()
-    return {"success": True, "deleted_id": item_id, "message": f"Non-PII record '{item['field']}' deleted"}
+    return {"success": True, "deleted_id": item_id, "message": f"Not-personal-data record '{item['field']}' deleted"}
 
 
 @router.post("/inventory/reset")
